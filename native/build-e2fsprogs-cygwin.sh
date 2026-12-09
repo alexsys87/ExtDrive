@@ -15,9 +15,13 @@ curl -fsSL -o e2fsprogs.tar.gz "https://github.com/tytso/e2fsprogs/archive/refs/
 tar xzf e2fsprogs.tar.gz
 cd "e2fsprogs-${version}"
 
+# Cygwin declares _get_osfhandle in <io.h>; GCC 14 rejects implicit declarations.
+sed -i 's|#include "winioctl.h"|#include "winioctl.h"\n#ifdef __CYGWIN__\n#include <io.h>\n#endif|' lib/ext2fs/getsize.c
+
 ./configure --disable-nls --disable-fuse2fs --disable-uuidd --disable-defrag --disable-imager \
             --disable-e2initrd-helper --disable-debugfs --disable-tdb --without-libarchive \
-            --disable-elf-shlibs --disable-bsd-shlibs CFLAGS="-O2"
+            --disable-elf-shlibs --disable-bsd-shlibs \
+            CFLAGS="-O2 -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=int-conversion"
 make -j"$(nproc)" libs
 make -j"$(nproc)" -C e2fsck e2fsck
 make -j"$(nproc)" -C misc mke2fs mke2fs.conf

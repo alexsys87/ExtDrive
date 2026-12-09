@@ -1,47 +1,74 @@
 # ExtDrive
 
-Настольное приложение для Windows на WPF (.NET 8 / 10) в стиле Fluent ([WPF-UI](https://github.com/lepoco/wpfui)):
-светлая и тёмная темы (и «Системная»), английский и русский интерфейс, MSI-установщик,
-автообновление из релизов GitHub.
+Доступ из Windows к файловым системам Linux на SD-картах, флешках и внешних дисках
+(внутренние диски — отдельной галочкой) и в файлах-образах:
+
+- **ext2 / ext3 / ext4** — чтение и запись: копирование в обе стороны, вставка из буфера обмена
+  Проводника, удаление, переименование, перемещение, новые папки, права и владелец (chmod/chown),
+  символические ссылки;
+- **SquashFS** (gzip, xz, lzma, lzo, lz4, zstd) — только чтение;
+- **проверка и исправление** ext2/3/4 настоящим `e2fsck` из e2fsprogs: только проверка, проверка
+  с исправлением всех ошибок, только применение журнала;
+- **журнал после неправильного извлечения**: если карту выдернули без отключения, ExtDrive при
+  открытии предлагает применить журнал (как Linux при монтировании) или открыть раздел только для
+  чтения; запись поверх неприменённого журнала не допускается;
+- **подключение в Проводник** через [WinFsp](https://winfsp.dev): раздел становится обычным
+  диском (`E:`), с ним работают любые программы; установщик ставит WinFsp вместе с программой,
+  портативная версия предлагает скачать его при первом подключении;
+- **безопасное извлечение** устройства прямо из программы.
+
+## Как это устроено
+
+| Часть | Что делает |
+|---|---|
+| `native/lwext4` | [lwext4](https://github.com/gkostka/lwext4) — библиотека ext2/3/4 с журналом (jbd2). Две правки ExtDrive: поддержка `metadata_csum_seed` и revoke-записи для блоков, которые ещё могут быть восстановлены из журнала (без неё восстановление после извлечения могло затереть новые данные старыми метаданными). |
+| `native/extdrive` | Плоский C API над lwext4 для P/Invoke: блочное устройство — колбэки C#. |
+| `native/tests` | Стресс-тест: случайные операции на образах `mke2fs` с разными наборами возможностей, затем «выдёргивание» с незавершённым журналом и восстановление; после каждого прогона `e2fsck -fn` и сравнение содержимого через `debugfs rdump`. |
+| `src/ExtDrive.Core` | Диски Windows (`\\.\PhysicalDriveN`, блокировка томов, извлечение), MBR/GPT, распознавание ФС, ext через lwext4, свой читатель SquashFS (кодеки из [FsForge](https://github.com/alexsys87/FsForge)), запуск e2fsck, копирование. |
+| `src/ExtDrive.Mount` | Файловая система WinFsp поверх ExtDrive (из [LanDrive](https://github.com/alexsys87/LanDrive)). |
+| `src/ExtDrive.App` | WPF-приложение (WPF-UI, тёмная/светлая тема, русский/английский). |
+
+`e2fsck` и `mke2fs` — сборка e2fsprogs под Cygwin (лежат в `tools\` рядом с программой вместе с
+`cygwin1.dll`). Разделы физических дисков передаются как `/dev/sdX?offset=…`, образы — как
+`/cygdrive/c/…`.
+
+## Требования
+
+- Windows 10/11 x64. Программа запускается от имени администратора: без этого Windows не даёт
+  читать и писать карты напрямую.
+- Для подключения в Проводник — WinFsp (ставится установщиком `ExtDrive-netN-win-x64-setup.exe`).
+
+## Варианты поставки (GitHub Releases)
+
+- `ExtDrive-netN-win-x64-setup.exe` — установщик с WinFsp (рекомендуется);
+- `ExtDrive-netN-win-x64.msi` — только программа;
+- `ExtDrive-netN-win-x64-standalone.exe` — один exe без установки;
+- `ExtDrive-netN-win-x64.zip` — папка, нужен .NET Desktop Runtime.
+
+## Ограничения
+
+- ext4 с `inline_data`, `encrypt`, `casefold`, `large_dir`, `ea_inode`, внешним журналом — не
+  открывается (нужен e2fsck/Linux). С `bigalloc`, `quota`, `project` и подобными — только чтение.
+- Из Проводника (он работает без прав администратора) нельзя перетащить файлы мышью в окно
+  программы — Windows запрещает перетаскивание в программы с повышенными правами. Копируйте в
+  Проводнике (Ctrl+C) и вставляйте в ExtDrive (Ctrl+V), используйте «Добавить файлы» или работайте
+  через подключённый диск.
+- Символические ссылки в Проводнике показываются как то, на что они указывают; содержимое папок,
+  открытых через ссылку, удалить из Проводника нельзя (защита от удаления не того).
 
 ## Сборка
 
-Нужен .NET SDK (см. `global.json`); для обоих целевых фреймворков поставьте SDK всех используемых версий.
-
-```powershell
-dotnet build ExtDrive.sln -c Release
-dotnet test tests/ExtDrive.Core.Tests -c Release
-dotnet run --project src/ExtDrive.App -f net10.0-windows
-```
-
-Автономный exe (без установленного .NET):
-
-```powershell
-dotnet publish src/ExtDrive.App -f net10.0-windows -p:PublishProfile=win-x64-standalone
-```
-
-MSI локально (PowerShell 7, WiX 5):
-
-```powershell
-dotnet tool install --global wix --version 5.0.2
-wix extension add --global WixToolset.UI.wixext/5.0.2
-dotnet publish src/ExtDrive.App -f net10.0-windows -p:PublishProfile=win-x64-standalone -o publish/standalone
-./installer/Build-Msi.ps1 -PublishDirectory publish/standalone -DotNetMajor 10 -ProductVersion 0.1.0
-```
-
-## Строки интерфейса
-
-Таблица строк — `src/ExtDrive.App/Localization/generate_strings.py` (ключ, English, русский).
-После правки: `python3 src/ExtDrive.App/Localization/generate_strings.py` и коммит всех трёх файлов.
-В XAML: `Text="{loc:Tr Key}"`, в коде: `Loc.Get("Key")`, `Loc.Format("Key", args)`.
-
-## Релиз
-
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+native/build.sh native/bin/linux-x64          # libextdrive_native.so для тестов
+native/tests/run_stress.sh 600 "1 2"          # lwext4 против e2fsck
+dotnet test tests/ExtDrive.Core.Tests
 ```
 
-Workflow `release` собирает варианты, проверяет MSI и публикует релиз с файлами
-`ExtDrive-netN-win-x64.msi`, `…-standalone.zip`, `…-win-x64.zip` и `SHA256SUMS.txt`.
-Тег `v1.2.3-beta.1` публикует предварительный релиз.
-Программа находит новые релизы в «Настройки → Обновления».
+Под Windows нативные части собирает CI (`.github/workflows/build.yml`): MSYS2/MinGW —
+`extdrive_native.dll`, Cygwin — e2fsprogs. Их кладут в `native/bin/win-x64/`, оттуда сборка
+копирует их к программе.
+
+## Лицензия
+
+GPL-2.0-or-later (см. `LICENSE`). Сторонние части: lwext4 (BSD / GPL-2.0-or-later),
+e2fsprogs (GPL-2.0), Cygwin (LGPL-3.0), привязка WinFsp .NET (GPL-3.0 с исключением FLOSS).

@@ -40,7 +40,8 @@ public partial class App : Application
             // CI: no window, the exit code is the result.
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             string image = e.Args[mountTest + 1];
-            Dispatcher.BeginInvoke(async () => Shutdown(await Task.Run(() => MountTest.RunAsync(image))));
+            string? mode = mountTest + 2 < e.Args.Length ? e.Args[mountTest + 2] : null;
+            Dispatcher.BeginInvoke(async () => Shutdown(await Task.Run(() => MountTest.RunAsync(image, mode))));
             return;
         }
 

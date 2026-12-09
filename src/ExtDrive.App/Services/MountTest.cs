@@ -7,12 +7,13 @@ using ExtDrive.Mount;
 namespace ExtDrive.App.Services;
 
 /// <summary>
-/// "--mount-test &lt;image&gt;": opens an ext2/3/4 image, mounts it through WinFsp without UI — once as a drive of the
+/// "--mount-test &lt;image&gt; [session|manager]": opens an ext2/3/4 image, mounts it through WinFsp without UI — once as a drive of the
 /// logon session (X:) and once through the Mount Manager (\\.\X:, as the program does) — exercises each drive with
 /// ordinary Windows file APIs (create, write, random write, append, read, rename, move, copy, list, delete),
 /// unmounts, checks the image with the bundled e2fsck and reads the data back read-only. Used by CI
 /// (Test-Bundle.ps1). Every step is appended to %LOCALAPPDATA%\ExtDrive\mount-test.log at once, so a hang shows
-/// where it happened; the exit code is the result (0 = passed).
+/// where it happened; the exit code is the result (0 = passed). "session" or "manager" runs only that mount mode, so
+/// CI can test each in a step of its own.
 /// </summary>
 public static class MountTest
 {
@@ -31,12 +32,20 @@ public static class MountTest
         }
     }
 
-    public static async Task<int> RunAsync(string image)
+    public static async Task<int> RunAsync(string image, string? mode = null)
     {
         Directory.CreateDirectory(SettingsService.DataFolder);
         File.WriteAllText(LogPath, string.Empty);
         try
         {
+            bool[] modes = mode?.ToLowerInvariant() switch
+            {
+                null or "" or "both" => [false, true],
+                "session" => [false],
+                "manager" => [true],
+                _ => throw new ArgumentException("Mount mode must be session, manager or both: " + mode, nameof(mode)),
+            };
+
             if (!WinFspSetup.IsInstalled)
             {
                 throw new InvalidOperationException("WinFsp is not installed");
@@ -49,7 +58,7 @@ public static class MountTest
             Step($"{partition.Probe.KindName} '{partition.Probe.Label}' at {partition.Source.Offset}");
 
             var expected = new Dictionary<string, byte[]>();
-            foreach (bool mountManager in new[] { false, true })
+            foreach (bool mountManager in modes)
             {
                 string folder = mountManager ? "Mount Manager" : "Папка с файлами";
                 Step($"--- {(mountManager ? @"Mount Manager drive (\\.\X:)" : "session drive (X:)")}");

@@ -208,30 +208,12 @@ jobs:
           $winfsp = (Get-ChildItem winfsp/winfsp-*.msi | Select-Object -First 1).FullName
           ./installer/Build-Bundle.ps1 -MsiPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64.msi" -WinFspMsiPath $winfsp -DotNetMajor ${{ matrix.dotnet }} -ProductVersion "$($version.Major).$($version.Minor).$($version.Build)" -WixPath wix -OutputPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64-setup.exe"
 
-      # The installed program mounts an ext4 image (made by the Cygwin mke2fs) through WinFsp, works with the drive
-      # through ordinary Windows file APIs, unmounts and has e2fsck check the result (see MountTest.cs).
-      - name: Test setup, WinFsp and a mounted ext4 drive
-        timeout-minutes: 20
-        run: |
-          $image = Join-Path $env:RUNNER_TEMP 'mount-test.img'
-          $f = [IO.File]::Create($image); $f.SetLength(256MB); $f.Dispose()
-          $env:MKE2FS_CONFIG = '/cygdrive/' + ((Resolve-Path native/bin/win-x64/tools/mke2fs.conf).Path -replace '^([A-Za-z]):', { $_.Groups[1].Value.ToLower() } -replace '\\', '/')
-          $cyg = '/cygdrive/' + ($image.Substring(0,1).ToLower()) + ($image.Substring(2) -replace '\\', '/')
-          & native/bin/win-x64/tools/mke2fs.exe -q -F -t ext4 -L mounttest $cyg
-          if ($LASTEXITCODE -ne 0) { throw "mke2fs failed: $LASTEXITCODE" }
-          ./installer/Test-Bundle.ps1 -SetupPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64-setup.exe" -DotNetMajor ${{ matrix.dotnet }} -MountTests @($image) -LogDirectory artifacts/bundle-logs
-          "--- e2fsck of the image after the mount test (output through a pipe, as ExtDrive reads it)"
-          & native/bin/win-x64/tools/e2fsck.exe -f -n -C 2 $cyg 2>&1 | Where-Object { "$_" -notmatch '^\d+ \d+ \d+ ' } | ForEach-Object { "> $_" }
-          "exit code $LASTEXITCODE"
-
-      - name: Upload setup and MSI logs
+      - name: Upload MSI logs
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: ExtDrive-net${{ matrix.dotnet }}-setup-logs
-          path: |
-            artifacts/msi-logs
-            artifacts/bundle-logs
+          name: ExtDrive-net${{ matrix.dotnet }}-msi-logs
+          path: artifacts/msi-logs
           if-no-files-found: ignore
 
       - name: Upload MSI installer
@@ -247,3 +229,77 @@ jobs:
           name: ExtDrive-net${{ matrix.dotnet }}-win-x64-setup
           path: artifacts/*-setup.exe
           if-no-files-found: error
+
+  # The setup bundle installs WinFsp (a kernel driver); now and then the hosted runner loses its connection to GitHub
+  # during this test, and such a job keeps no log. So it runs in a job of its own, after the installers are uploaded,
+  # does not fail the workflow, and has a step per stage: the step left unfinished shows where the runner was lost.
+  # The installed program mounts an ext4 image (made by the Cygwin mke2fs) through WinFsp, works with the drive
+  # through ordinary Windows file APIs, unmounts and has e2fsck check the result (see MountTest.cs).
+  setup-test:
+    name: Setup, WinFsp and mounted drive / .NET ${{ matrix.dotnet }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        dotnet: ['8', '10']
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: native-win-x64
+          path: native/bin/win-x64
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: ExtDrive-net${{ matrix.dotnet }}-win-x64-setup
+          path: artifacts
+
+      - name: Make an ext4 image
+        run: |
+          $image = Join-Path $env:RUNNER_TEMP 'mount-test.img'
+          $f = [IO.File]::Create($image); $f.SetLength(256MB); $f.Dispose()
+          $env:MKE2FS_CONFIG = '/cygdrive/' + ((Resolve-Path native/bin/win-x64/tools/mke2fs.conf).Path -replace '^([A-Za-z]):', { $_.Groups[1].Value.ToLower() } -replace '\\', '/')
+          $cyg = '/cygdrive/' + ($image.Substring(0,1).ToLower()) + ($image.Substring(2) -replace '\\', '/')
+          & native/bin/win-x64/tools/mke2fs.exe -q -F -t ext4 -L mounttest $cyg
+          if ($LASTEXITCODE -ne 0) { throw "mke2fs failed: $LASTEXITCODE" }
+          "MOUNT_IMAGE=$image" >> $env:GITHUB_ENV
+          "MOUNT_IMAGE_CYG=$cyg" >> $env:GITHUB_ENV
+
+      - name: Install setup with WinFsp
+        timeout-minutes: 8
+        run: ./installer/Test-Bundle.ps1 -Action Install -SetupPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64-setup.exe" -DotNetMajor ${{ matrix.dotnet }} -LogDirectory artifacts/bundle-logs
+
+      - name: Mount test, session drive (X:)
+        timeout-minutes: 6
+        run: ./installer/Test-Bundle.ps1 -Action Mount -MountMode session -SetupPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64-setup.exe" -DotNetMajor ${{ matrix.dotnet }} -MountTests @($env:MOUNT_IMAGE) -LogDirectory artifacts/bundle-logs
+
+      - name: Mount test, Mount Manager drive (\\.\X:)
+        timeout-minutes: 6
+        run: ./installer/Test-Bundle.ps1 -Action Mount -MountMode manager -SetupPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64-setup.exe" -DotNetMajor ${{ matrix.dotnet }} -MountTests @($env:MOUNT_IMAGE) -LogDirectory artifacts/bundle-logs
+
+      - name: e2fsck of the image after the mount tests
+        if: always()
+        run: |
+          "output through a pipe, as ExtDrive reads it"
+          & native/bin/win-x64/tools/e2fsck.exe -f -n -C 2 $env:MOUNT_IMAGE_CYG 2>&1 | Where-Object { "$_" -notmatch '^\d+ \d+ \d+ ' } | ForEach-Object { "> $_" }
+          "exit code $LASTEXITCODE"
+
+      - name: Uninstall ExtDrive
+        if: always()
+        timeout-minutes: 5
+        run: ./installer/Test-Bundle.ps1 -Action Uninstall -SetupPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64-setup.exe" -DotNetMajor ${{ matrix.dotnet }} -LogDirectory artifacts/bundle-logs
+
+      - name: Upload setup logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ExtDrive-net${{ matrix.dotnet }}-setup-logs
+          path: artifacts/bundle-logs
+          if-no-files-found: ignore

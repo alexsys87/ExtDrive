@@ -1,11 +1,15 @@
 # Installs the setup bundle silently, checks that WinFsp and ExtDrive are installed, optionally runs a mount test
 # with the installed program, then uninstalls ExtDrive (WinFsp stays, as on users' computers). Needs administrator rights.
+# -Action runs one part only (Install, Mount, Uninstall), so CI can give each part a step of its own: if the runner is
+# lost, the step that never finished still shows where it happened. -MountMode passes session or manager to the test.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$SetupPath,
     [Parameter(Mandatory)][ValidateSet('8', '10')][string]$DotNetMajor,
     [string[]]$MountTests = @(),
-    [string]$LogDirectory = 'artifacts/bundle-logs'
+    [string]$LogDirectory = 'artifacts/bundle-logs',
+    [ValidateSet('All', 'Install', 'Mount', 'Uninstall')][string]$Action = 'All',
+    [ValidateSet('both', 'session', 'manager')][string]$MountMode = 'both'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -49,33 +53,41 @@ function Invoke-Setup([string[]]$Arguments, [string]$Log) {
     if ($p.ExitCode -notin 0, 3010) { throw "setup $($Arguments -join ' ') failed with exit code $($p.ExitCode)" }
 }
 
-Invoke-Setup @('/install', '/quiet', '/norestart') 'install.log'
-$winfsp = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\WinFsp' -Name InstallDir -ErrorAction Stop).InstallDir
-if (-not (Test-Path (Join-Path $winfsp 'bin\winfsp-x64.dll'))) { throw "WinFsp is not installed ($winfsp)" }
-"WinFsp: $winfsp"
 $exe = Join-Path ${env:ProgramFiles} "ExtDrive-net$DotNetMajor\ExtDrive.exe"
-if (-not (Test-Path $exe)) { throw "ExtDrive is not installed: $exe" }
-"ExtDrive: $exe"
 
-$data = Join-Path $env:LOCALAPPDATA 'ExtDrive'
-foreach ($server in $MountTests) {
-    Stage "Mount test: $server"
-    $log = Join-Path $data 'mount-test.log'
-    Remove-Item $log -ErrorAction SilentlyContinue
-    $p = Start-Process -FilePath $exe -ArgumentList @('--mount-test', $server) -PassThru
-    $null = $p.Handle
-    if (-not (Wait-WithLog $p $log 300)) {
-        Copy-Item $log (Join-Path $logs 'mount-test-timeout.log') -ErrorAction SilentlyContinue
-        throw "The mount test of $server did not finish in 5 minutes"
-    }
-    Stage "mount test exited with $($p.ExitCode)"
-    Copy-Item $log (Join-Path $logs ("mount-test-" + ($server -replace '[^\w]+', '_') + ".log")) -ErrorAction SilentlyContinue
-    if ($p.ExitCode -ne 0) {
-        Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue
-        throw "Mount test of $server failed with exit code $($p.ExitCode)"
+if ($Action -in 'All', 'Install') {
+    Invoke-Setup @('/install', '/quiet', '/norestart') 'install.log'
+    $winfsp = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\WinFsp' -Name InstallDir -ErrorAction Stop).InstallDir
+    if (-not (Test-Path (Join-Path $winfsp 'bin\winfsp-x64.dll'))) { throw "WinFsp is not installed ($winfsp)" }
+    "WinFsp: $winfsp"
+    if (-not (Test-Path $exe)) { throw "ExtDrive is not installed: $exe" }
+    "ExtDrive: $exe"
+}
+
+if ($Action -in 'All', 'Mount') {
+    if (-not (Test-Path $exe)) { throw "ExtDrive is not installed: $exe" }
+    $data = Join-Path $env:LOCALAPPDATA 'ExtDrive'
+    foreach ($server in $MountTests) {
+        Stage "Mount test ($MountMode): $server"
+        $log = Join-Path $data 'mount-test.log'
+        Remove-Item $log -ErrorAction SilentlyContinue
+        $p = Start-Process -FilePath $exe -ArgumentList @('--mount-test', $server, $MountMode) -PassThru
+        $null = $p.Handle
+        if (-not (Wait-WithLog $p $log 300)) {
+            Copy-Item $log (Join-Path $logs "mount-test-$MountMode-timeout.log") -ErrorAction SilentlyContinue
+            throw "The mount test of $server did not finish in 5 minutes"
+        }
+        Stage "mount test exited with $($p.ExitCode)"
+        Copy-Item $log (Join-Path $logs ("mount-test-$MountMode-" + ($server -replace '[^\w]+', '_') + ".log")) -ErrorAction SilentlyContinue
+        if ($p.ExitCode -ne 0) {
+            Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue
+            throw "Mount test of $server failed with exit code $($p.ExitCode)"
+        }
     }
 }
 
-Invoke-Setup @('/uninstall', '/quiet', '/norestart') 'uninstall.log'
-if (Test-Path $exe) { throw "ExtDrive is still installed after uninstall: $exe" }
-"Uninstalled; WinFsp kept."
+if ($Action -in 'All', 'Uninstall') {
+    Invoke-Setup @('/uninstall', '/quiet', '/norestart') 'uninstall.log'
+    if (Test-Path $exe) { throw "ExtDrive is still installed after uninstall: $exe" }
+    "Uninstalled; WinFsp kept."
+}

@@ -260,7 +260,7 @@ public sealed class DeviceItem : LocalizedViewModel
 
     public string Icon => IsImage ? "DocumentCopy24" : Device.Disk?.BusType switch
     {
-        StorageBusType.Sd or StorageBusType.Mmc => "SdCard24",
+        StorageBusType.Sd or StorageBusType.Mmc => "Sim24",
         StorageBusType.Usb => "UsbStick24",
         _ => "HardDrive20",
     };

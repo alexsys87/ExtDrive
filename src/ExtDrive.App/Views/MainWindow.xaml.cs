@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using ExtDrive.App.Services;
 using ExtDrive.App.Views.Pages;
 using Wpf.Ui;
@@ -9,12 +11,28 @@ namespace ExtDrive.App.Views;
 
 public partial class MainWindow : FluentWindow
 {
-    private readonly SettingsService _settings;
+    private const int WmDeviceChange = 0x0219;
 
-    public MainWindow(IServiceProvider services, IContentDialogService contentDialogs, SettingsService settings, UpdateService updates)
+    private readonly SettingsService _settings;
+    private readonly VolumeService _volumes;
+    private readonly DispatcherTimer _rescanTimer;
+
+    public MainWindow(IServiceProvider services, IContentDialogService contentDialogs, SettingsService settings, UpdateService updates, VolumeService volumes)
     {
         _settings = settings;
+        _volumes = volumes;
         InitializeComponent();
+
+        // Cards inserted or removed: rescan once the burst of device notifications is over.
+        _rescanTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        _rescanTimer.Tick += async (_, _) =>
+        {
+            _rescanTimer.Stop();
+            await _volumes.RescanAsync();
+        };
+        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndProc);
+        volumes.BrowseRequested += (_, _) => RootNavigation.Navigate(typeof(BrowserPage));
+        volumes.CheckRequested += (_, _) => RootNavigation.Navigate(typeof(CheckPage));
 
         updates.PropertyChanged += (_, e) =>
         {
@@ -29,7 +47,18 @@ public partial class MainWindow : FluentWindow
         // Pages are resolved from DI (registered in App.ConfigureServices).
         RootNavigation.SetServiceProvider(services);
         RestorePlacement();
-        Loaded += (_, _) => RootNavigation.Navigate(typeof(HomePage));
+        Loaded += (_, _) => RootNavigation.Navigate(typeof(DisksPage));
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WmDeviceChange)
+        {
+            _rescanTimer.Stop();
+            _rescanTimer.Start();
+        }
+
+        return IntPtr.Zero;
     }
 
     /// <summary>Opens a page (tray menu, smoke test).</summary>

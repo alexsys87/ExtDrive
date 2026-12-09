@@ -31,6 +31,53 @@
                 <ComboBox MinWidth="180" DisplayMemberPath="Text" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" />
             </ui:CardControl>
 
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Settings_FileSystems}" />
+            <ui:CardControl Margin="0,0,0,4" Icon="{ui:SymbolIcon HardDrive20}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="{loc:Tr Disks_ShowInternal}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{loc:Tr Settings_ShowInternalDescription}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding Volumes.ShowInternalDisks}" />
+            </ui:CardControl>
+            <ui:CardControl Margin="0,0,0,4" Icon="{ui:SymbolIcon LockClosed24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="{loc:Tr Settings_OpenReadOnly}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{loc:Tr Settings_OpenReadOnlyDescription}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:ToggleSwitch IsChecked="{Binding OpenReadOnly}" />
+            </ui:CardControl>
+            <ui:CardControl Margin="0,0,0,4" Icon="{ui:SymbolIcon Person24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="{loc:Tr Settings_DefaultOwner}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{loc:Tr Settings_DefaultOwnerDescription}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:TextBox MinWidth="120" Text="{Binding DefaultOwner, UpdateSourceTrigger=LostFocus}" />
+            </ui:CardControl>
+            <ui:CardControl Margin="0,0,0,4" Icon="{ui:SymbolIcon Storage24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="WinFsp" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding WinFspText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <ui:Button Command="{Binding InstallWinFspCommand}" Content="{loc:Tr WinFsp_Install}"
+                           Visibility="{Binding WinFspMissing, Converter={StaticResource BoolToVisibility}}" />
+            </ui:CardControl>
+            <ui:CardControl Margin="0,0,0,20" Icon="{ui:SymbolIcon Wrench24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Text="{loc:Tr Settings_Tools}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding ToolsText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+            </ui:CardControl>
+
             <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Update_Section}" />
             <ui:Card Margin="0,0,0,4">
                 <Grid>

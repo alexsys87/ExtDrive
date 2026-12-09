@@ -13,7 +13,7 @@ public static class SmokeTest
 {
     public const string Argument = "--smoke-test";
 
-    private static readonly Type[] Pages = [typeof(HomePage), typeof(SettingsPage)];
+    private static readonly Type[] Pages = [typeof(DisksPage), typeof(BrowserPage), typeof(CheckPage), typeof(SettingsPage)];
 
     public static string LogPath => Path.Combine(SettingsService.DataFolder, "smoke.log");
 

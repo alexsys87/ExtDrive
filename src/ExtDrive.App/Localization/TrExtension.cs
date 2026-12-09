@@ -4,7 +4,7 @@ using System.Windows.Markup;
 namespace ExtDrive.App.Localization;
 
 /// <summary>
-/// <c>Text="{loc:Tr Home_Header}"</c> — binds to a localized string that
+/// <c>Text="{loc:Tr Disks_Header}"</c> — binds to a localized string that
 /// updates immediately when the language is switched.
 /// </summary>
 [MarkupExtensionReturnType(typeof(object))]

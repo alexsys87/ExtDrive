@@ -382,7 +382,7 @@ public sealed class ExtFileSystem : IFileSystem
             }
             else if (mode == FileOpenMode.CreateOrTruncate)
             {
-                xd_set_times(_volume, path, -1, Now(), Now());
+                _ = xd_set_times(_volume, path, -1, Now(), Now());
             }
 
             var handle = new ExtFileHandle(this, path, file, write);
@@ -395,20 +395,20 @@ public sealed class ExtFileSystem : IFileSystem
     private void InitializeNew(string path, uint mode)
     {
         long now = Now();
-        xd_chmod(_volume, path, mode);
+        _ = xd_chmod(_volume, path, mode);
         if (_options.DefaultUid != 0 || _options.DefaultGid != 0)
         {
-            xd_chown(_volume, path, _options.DefaultUid, _options.DefaultGid);
+            _ = xd_chown(_volume, path, _options.DefaultUid, _options.DefaultGid);
         }
 
-        xd_set_times(_volume, path, now, now, now);
+        _ = xd_set_times(_volume, path, now, now, now);
         TouchParent(path);
     }
 
     private void TouchParent(string path)
     {
         long now = Now();
-        xd_set_times(_volume, FsPath.GetParent(path), -1, now, now);
+        _ = xd_set_times(_volume, FsPath.GetParent(path), -1, now, now);
     }
 
     private void RequireParentDirectory(string path)
@@ -550,7 +550,7 @@ public sealed class ExtFileSystem : IFileSystem
             RequireParentDirectory(to);
             Check(xd_rename(_volume, from, to), "rename", from);
             long now = Now();
-            xd_set_times(_volume, to, -1, -1, now);
+            _ = xd_set_times(_volume, to, -1, -1, now);
             TouchParent(from);
             if (FsPath.GetParent(from) != FsPath.GetParent(to))
             {
@@ -605,7 +605,7 @@ public sealed class ExtFileSystem : IFileSystem
             ThrowIfClosed();
             ThrowIfReadOnly();
             Check(xd_chmod(_volume, path, mode & 0xFFF), "chmod", path);
-            xd_set_times(_volume, path, -1, -1, Now());
+            _ = xd_set_times(_volume, path, -1, -1, Now());
         }
     }
 
@@ -617,7 +617,7 @@ public sealed class ExtFileSystem : IFileSystem
             ThrowIfClosed();
             ThrowIfReadOnly();
             Check(xd_chown(_volume, path, uid, gid), "chown", path);
-            xd_set_times(_volume, path, -1, -1, Now());
+            _ = xd_set_times(_volume, path, -1, -1, Now());
         }
     }
 
@@ -657,7 +657,7 @@ public sealed class ExtFileSystem : IFileSystem
                     handle.Dispose();
                 }
 
-                xd_umount(_volume);
+                _ = xd_umount(_volume);
                 _volume = IntPtr.Zero;
             }
         }
@@ -809,14 +809,14 @@ public sealed class ExtFileSystem : IFileSystem
                     return;
                 }
 
-                xd_close(_file);
+                _ = xd_close(_file);
                 _file = IntPtr.Zero;
 
                 if (_modified)
                 {
                     long now = Now();
-                    xd_set_times(fs._volume, Path, -1, now, now);
-                    xd_flush(fs._volume);
+                    _ = xd_set_times(fs._volume, Path, -1, now, now);
+                    _ = xd_flush(fs._volume);
                 }
             }
         }

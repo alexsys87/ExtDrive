@@ -14,6 +14,7 @@ public sealed partial class SettingsPageViewModel : LocalizedViewModel
     private readonly AppearanceService _appearance;
     private readonly DialogService _dialogs;
     private readonly UpdateService _updates;
+    private readonly VolumeService _volumes;
 
     [ObservableProperty]
     private LocalizedOption<AppTheme> _selectedTheme;
@@ -21,8 +22,9 @@ public sealed partial class SettingsPageViewModel : LocalizedViewModel
     [ObservableProperty]
     private LocalizedOption<LanguageMode> _selectedLanguage;
 
-    public SettingsPageViewModel(SettingsService settings, AppearanceService appearance, DialogService dialogs, UpdateService updates)
+    public SettingsPageViewModel(SettingsService settings, AppearanceService appearance, DialogService dialogs, UpdateService updates, VolumeService volumes)
     {
+        _volumes = volumes;
         _settings = settings;
         _appearance = appearance;
         _dialogs = dialogs;
@@ -43,6 +45,53 @@ public sealed partial class SettingsPageViewModel : LocalizedViewModel
     }
 
     public UpdateService Updates { get; }
+
+    public VolumeService Volumes => _volumes;
+
+    public bool OpenReadOnly
+    {
+        get => _settings.Settings.OpenReadOnly;
+        set
+        {
+            _settings.Settings.OpenReadOnly = value;
+            _settings.Save();
+            OnPropertyChanged();
+        }
+    }
+
+    public string DefaultOwner
+    {
+        get => $"{_settings.Settings.DefaultUid}:{_settings.Settings.DefaultGid}";
+        set
+        {
+            var parts = (value ?? string.Empty).Split(':');
+            if (parts.Length == 2 && uint.TryParse(parts[0], out var uid) && uint.TryParse(parts[1], out var gid))
+            {
+                _settings.Settings.DefaultUid = uid;
+                _settings.Settings.DefaultGid = gid;
+                _settings.Save();
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
+    public string WinFspText => _volumes.WinFspText;
+
+    public bool WinFspMissing => !Mount.WinFspMounter.IsAvailable;
+
+    public string ToolsText => Loc.Format(
+        "Settings_ToolsStatus",
+        VolumeService.NativeAvailable ? Loc.Get("Settings_Found") : Loc.Get("Settings_Missing"),
+        VolumeService.FsckAvailable ? Loc.Get("Settings_Found") : Loc.Get("Settings_Missing"));
+
+    [RelayCommand]
+    private async Task InstallWinFspAsync()
+    {
+        await _volumes.InstallWinFspAsync();
+        OnPropertyChanged(nameof(WinFspText));
+        OnPropertyChanged(nameof(WinFspMissing));
+    }
 
     public IReadOnlyList<LocalizedOption<AppTheme>> Themes { get; }
 

@@ -25,6 +25,16 @@ public partial class App : Application
         IsSmokeTest = e.Args.Contains(SmokeTest.Argument, StringComparer.OrdinalIgnoreCase);
         DispatcherUnhandledException += OnUnhandledException;
 
+        int mountTest = Array.FindIndex(e.Args, a => string.Equals(a, MountTest.Argument, StringComparison.OrdinalIgnoreCase));
+        if (mountTest >= 0 && mountTest + 1 < e.Args.Length)
+        {
+            // CI: no window, the exit code is the result.
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            string image = e.Args[mountTest + 1];
+            Dispatcher.BeginInvoke(async () => Shutdown(await Task.Run(() => MountTest.RunAsync(image))));
+            return;
+        }
+
         _services = ConfigureServices();
         var settings = _services.GetRequiredService<SettingsService>();
 
@@ -70,10 +80,15 @@ public partial class App : Application
         services.AddSingleton<IContentDialogService, ContentDialogService>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<UpdateService>();
+        services.AddSingleton<VolumeService>();
 
-        services.AddSingleton<HomePageViewModel>();
+        services.AddSingleton<DisksPageViewModel>();
+        services.AddSingleton<BrowserPageViewModel>();
+        services.AddSingleton<CheckPageViewModel>();
         services.AddSingleton<SettingsPageViewModel>();
-        services.AddSingleton<HomePage>();
+        services.AddSingleton<DisksPage>();
+        services.AddSingleton<BrowserPage>();
+        services.AddSingleton<CheckPage>();
         services.AddSingleton<SettingsPage>();
         services.AddSingleton<MainWindow>();
 

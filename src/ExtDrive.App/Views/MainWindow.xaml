@@ -37,9 +37,19 @@
             PaneDisplayMode="Left"
             TitleBar="{Binding ElementName=TitleBar, Mode=OneWay}">
             <ui:NavigationView.MenuItems>
-                <ui:NavigationViewItem Content="{loc:Tr Nav_Home}" TargetPageType="{x:Type pages:HomePage}">
+                <ui:NavigationViewItem Content="{loc:Tr Nav_Disks}" TargetPageType="{x:Type pages:DisksPage}">
                     <ui:NavigationViewItem.Icon>
-                        <ui:SymbolIcon Symbol="Home24" />
+                        <ui:SymbolIcon Symbol="UsbStick24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="{loc:Tr Nav_Browser}" TargetPageType="{x:Type pages:BrowserPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="FolderOpen24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="{loc:Tr Nav_Check}" TargetPageType="{x:Type pages:CheckPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Stethoscope24" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>

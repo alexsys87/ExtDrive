@@ -38,6 +38,10 @@ jobs:
             8.0.x
             10.0.x
 
+      # WPF compiles on Linux too (EnableWindowsTargeting): quick feedback before the Windows jobs.
+      - name: Build WPF (compile check)
+        run: dotnet build src/ExtDrive.App -c Release -f net10.0-windows
+
       - name: Test core (Linux)
         env:
           EXTDRIVE_REQUIRE_NATIVE: '1'

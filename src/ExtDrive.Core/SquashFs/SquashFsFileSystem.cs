@@ -14,6 +14,7 @@ public sealed class SquashFsFileSystem : IFileSystem
 {
     private const int MetadataSize = 8192;
     private const uint InvalidFragment = 0xFFFFFFFF;
+    private const uint InvalidXattr = 0xFFFFFFFF;
 
     private readonly object _gate = new();
     private readonly IBlockDevice _device;
@@ -30,6 +31,9 @@ public sealed class SquashFsFileSystem : IFileSystem
     private readonly long _dirTable;
     private readonly long _fragTable;
     private readonly uint _fragCount;
+    private readonly long _xattrIdTable;
+    private (long Ref, uint Count)[]? _xattrIds;
+    private long _xattrKv;
     private bool _disposed;
 
     private SquashFsFileSystem(IBlockDevice device, bool ownsDevice)
@@ -64,6 +68,8 @@ public sealed class SquashFsFileSystem : IFileSystem
         _inodeTable = (long)BinaryPrimitives.ReadUInt64LittleEndian(sb.AsSpan(64));
         _dirTable = (long)BinaryPrimitives.ReadUInt64LittleEndian(sb.AsSpan(72));
         _fragTable = (long)BinaryPrimitives.ReadUInt64LittleEndian(sb.AsSpan(80));
+        _xattrIdTable = (long)BinaryPrimitives.ReadUInt64LittleEndian(sb.AsSpan(56));
+        int flags = BinaryPrimitives.ReadUInt16LittleEndian(sb.AsSpan(24));
         if (BytesUsed > device.Length)
         {
             throw new FsException(FsError.Corrupt, $"The SquashFS image is truncated ({BytesUsed} bytes expected, {device.Length} available).");
@@ -81,6 +87,7 @@ public sealed class SquashFsFileSystem : IFileSystem
             _ => throw new FsException(FsError.NotSupported, $"Unknown SquashFS compressor {compressor}."),
         };
 
+        Settings = ReadSettings(compressor, flags, BinaryPrimitives.ReadUInt32LittleEndian(sb.AsSpan(8)));
         _ids = ReadIdTable(idTable, idCount);
         _fragmentBlocks = _fragCount == 0 || _fragTable < 0 || (ulong)_fragTable == ulong.MaxValue
             ? Array.Empty<ulong>()
@@ -118,6 +125,129 @@ public sealed class SquashFsFileSystem : IFileSystem
     public DateTime Created { get; }
 
     public string Compression { get; }
+
+    /// <summary>How the image was made: compressor and its options, block size, flags (to rebuild it alike).</summary>
+    public SquashFsSettings Settings { get; }
+
+    private SquashFsSettings ReadSettings(int compressor, int flags, uint mkfsTime)
+    {
+        var settings = new SquashFsSettings
+        {
+            Compressor = (SquashFsCompressor)compressor,
+            BlockSize = BlockSize,
+            Flags = flags,
+            MkfsTime = mkfsTime,
+        };
+        if ((flags & SquashFsSettings.FlagCompressorOptions) == 0 || _device.Length < 96 + 2 + 8)
+        {
+            return settings;
+        }
+
+        // Compressor options: one uncompressed metadata block right after the superblock.
+        byte[] raw = _device.ReadBytes(96, 2 + 8);
+        int length = BinaryPrimitives.ReadUInt16LittleEndian(raw) & 0x7FFF;
+        var o = raw.AsSpan(2);
+        uint first = BinaryPrimitives.ReadUInt32LittleEndian(o);
+        uint second = length >= 8 ? BinaryPrimitives.ReadUInt32LittleEndian(o[4..]) : 0;
+        return settings.Compressor switch
+        {
+            SquashFsCompressor.Gzip => settings with { GzipLevel = (int)Math.Clamp(first, 1, 9) },
+            SquashFsCompressor.Xz => settings with { XzDictionarySize = (int)first, XzFilters = SquashFsSettings.XzFiltersFromFlags(second) },
+            SquashFsCompressor.Zstd => settings with { ZstdLevel = (int)Math.Clamp(first, 1, 22) },
+            _ => settings,
+        };
+    }
+
+    /// <summary>Extended attributes of a path ("user.x", "security.selinux"...); empty when there are none.</summary>
+    public IReadOnlyList<KeyValuePair<string, byte[]>> ReadXattrs(string path)
+    {
+        path = FsPath.Normalize(path);
+        return Guard<IReadOnlyList<KeyValuePair<string, byte[]>>>(() =>
+        {
+            var inode = Resolve(path, out _) ?? throw new FsException(FsError.NotFound, $"{path}: not found");
+            return inode.Xattr == InvalidXattr ? [] : XattrList(inode.Xattr);
+        });
+    }
+
+    private List<KeyValuePair<string, byte[]>> XattrList(uint index)
+    {
+        if (_xattrIds is null)
+        {
+            if (_xattrIdTable < 0 || (ulong)_xattrIdTable == ulong.MaxValue || _xattrIdTable + 16 > _device.Length)
+            {
+                throw new FsException(FsError.Corrupt, "The SquashFS image has no extended attribute table.");
+            }
+
+            byte[] header = _device.ReadBytes(_xattrIdTable, 16);
+            _xattrKv = (long)BinaryPrimitives.ReadUInt64LittleEndian(header);
+            uint count = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8));
+            if (count > 1 << 24)
+            {
+                throw new FsException(FsError.Corrupt, "Corrupt SquashFS extended attribute table.");
+            }
+
+            int blocks = (int)((count * 16L + MetadataSize - 1) / MetadataSize);
+            ulong[] pointers = ReadLookupTable(_xattrIdTable + 16, blocks);
+            var ids = new (long, uint)[count];
+            for (int i = 0; i < count; i++)
+            {
+                int b = i / 512;
+                byte[] e = ReadMetadata((long)pointers[b], (i % 512) * 16, 16);
+                ids[i] = ((long)BinaryPrimitives.ReadUInt64LittleEndian(e), BinaryPrimitives.ReadUInt32LittleEndian(e.AsSpan(8)));
+            }
+
+            _xattrIds = ids;
+        }
+
+        if (index >= _xattrIds.Length)
+        {
+            throw new FsException(FsError.Corrupt, $"Invalid SquashFS extended attribute index {index}.");
+        }
+
+        var (reference, entries) = _xattrIds[index];
+        long block = _xattrKv + (reference >> 16);
+        int offset = (int)(reference & 0xFFFF);
+        var result = new List<KeyValuePair<string, byte[]>>((int)Math.Min(entries, 64));
+        for (uint i = 0; i < entries; i++)
+        {
+            byte[] h = ReadMetadata(ref block, ref offset, 4);
+            int type = BinaryPrimitives.ReadUInt16LittleEndian(h);
+            int nameSize = BinaryPrimitives.ReadUInt16LittleEndian(h.AsSpan(2));
+            string name = Encoding.UTF8.GetString(ReadMetadata(ref block, ref offset, nameSize));
+            int valueSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(ReadMetadata(ref block, ref offset, 4));
+            if (valueSize is < 0 or > 1 << 24)
+            {
+                throw new FsException(FsError.Corrupt, "Corrupt SquashFS extended attribute.");
+            }
+
+            byte[] value = ReadMetadata(ref block, ref offset, valueSize);
+            if ((type & 0x100) != 0)
+            {
+                // Out of line: the value is a reference to the real value (size + bytes) elsewhere in the table.
+                ulong valueRef = BinaryPrimitives.ReadUInt64LittleEndian(value);
+                long vBlock = _xattrKv + (long)(valueRef >> 16);
+                int vOffset = (int)(valueRef & 0xFFFF);
+                int size = (int)BinaryPrimitives.ReadUInt32LittleEndian(ReadMetadata(ref vBlock, ref vOffset, 4));
+                if (size is < 0 or > 1 << 24)
+                {
+                    throw new FsException(FsError.Corrupt, "Corrupt SquashFS extended attribute.");
+                }
+
+                value = ReadMetadata(ref vBlock, ref vOffset, size);
+            }
+
+            string prefix = (type & 0xFF) switch
+            {
+                0 => "user.",
+                1 => "trusted.",
+                2 => "security.",
+                _ => throw new FsException(FsError.Corrupt, $"Unknown SquashFS extended attribute type {type}."),
+            };
+            result.Add(new(prefix + name, value));
+        }
+
+        return result;
+    }
 
     // ------------------------------------------------------------------ low level
 
@@ -308,6 +438,7 @@ public sealed class SquashFsFileSystem : IFileSystem
         // symlink, device
         public string Target = string.Empty;
         public uint Device;
+        public uint Xattr = InvalidXattr;
 
         public FsEntryType EntryType => Type switch
         {
@@ -358,6 +489,7 @@ public sealed class SquashFsFileSystem : IFileSystem
                 inode.DirSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(4));
                 inode.DirBlock = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(8));
                 inode.DirOffset = BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(18));
+                inode.Xattr = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(20));
                 break;
             }
 
@@ -380,6 +512,7 @@ public sealed class SquashFsFileSystem : IFileSystem
                 inode.Links = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(24));
                 inode.FragIndex = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(28));
                 inode.FragOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(32));
+                inode.Xattr = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(36));
                 inode.BlockSizes = ReadBlockList(ref block, ref offset, inode);
                 break;
             }
@@ -397,6 +530,11 @@ public sealed class SquashFsFileSystem : IFileSystem
 
                 inode.Target = Encoding.UTF8.GetString(ReadMetadata(ref block, ref offset, length));
                 inode.Size = length;
+                if (inode.Type == 10)
+                {
+                    inode.Xattr = BinaryPrimitives.ReadUInt32LittleEndian(ReadMetadata(ref block, ref offset, 4));
+                }
+
                 break;
             }
 
@@ -405,9 +543,14 @@ public sealed class SquashFsFileSystem : IFileSystem
             case 11:
             case 12:
             {
-                byte[] d = ReadMetadata(ref block, ref offset, 8);
+                byte[] d = ReadMetadata(ref block, ref offset, inode.Type >= 11 ? 12 : 8);
                 inode.Links = BinaryPrimitives.ReadUInt32LittleEndian(d);
                 inode.Device = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(4));
+                if (inode.Type >= 11)
+                {
+                    inode.Xattr = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(8));
+                }
+
                 break;
             }
 
@@ -416,8 +559,13 @@ public sealed class SquashFsFileSystem : IFileSystem
             case 13:
             case 14:
             {
-                byte[] d = ReadMetadata(ref block, ref offset, 4);
+                byte[] d = ReadMetadata(ref block, ref offset, inode.Type >= 13 ? 8 : 4);
                 inode.Links = BinaryPrimitives.ReadUInt32LittleEndian(d);
+                if (inode.Type >= 13)
+                {
+                    inode.Xattr = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(4));
+                }
+
                 break;
             }
 

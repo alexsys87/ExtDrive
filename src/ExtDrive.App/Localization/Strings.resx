@@ -51,7 +51,7 @@
   <data name="State_NeedsRecovery" xml:space="preserve"><value>Removed unsafely: the journal has unapplied changes</value></data>
   <data name="State_Errors" xml:space="preserve"><value>The file system has recorded errors: check and repair it</value></data>
   <data name="State_Unsupported" xml:space="preserve"><value>Unsupported features: {0}</value></data>
-  <data name="State_Squash" xml:space="preserve"><value>Read-only, {0} compression</value></data>
+  <data name="State_Squash" xml:space="preserve"><value>SquashFS, {0} compression</value></data>
   <data name="Details_Blocks" xml:space="preserve"><value>Block {0} bytes, free {1}</value></data>
   <data name="Details_Uuid" xml:space="preserve"><value>UUID {0}</value></data>
   <data name="Details_LastMountedOn" xml:space="preserve"><value>Last mounted on {0}</value></data>
@@ -98,6 +98,39 @@
   <data name="Browser_NoVolume" xml:space="preserve"><value>Open a partition on the Disks page.</value></data>
   <data name="Browser_Items" xml:space="preserve"><value>{0} items</value></data>
   <data name="Browser_MountedAt" xml:space="preserve"><value>drive {0}</value></data>
+  <data name="SquashEdit_Title" xml:space="preserve"><value>Editing the SquashFS image</value></data>
+  <data name="SquashEdit_Start" xml:space="preserve"><value>Edit image</value></data>
+  <data name="SquashEdit_StartTip" xml:space="preserve"><value>Changes are kept on the PC and written as a new image with the same compression when you apply them</value></data>
+  <data name="SquashEdit_Editing" xml:space="preserve"><value>editing</value></data>
+  <data name="SquashEdit_Pending" xml:space="preserve"><value>Changes are kept on the PC until you apply them.</value></data>
+  <data name="SquashEdit_NoChanges" xml:space="preserve"><value>No changes yet.</value></data>
+  <data name="SquashEdit_RoomFile" xml:space="preserve"><value>The image file is rewritten and may grow.</value></data>
+  <data name="SquashEdit_RoomOverlay" xml:space="preserve"><value>The OpenWrt overlay ({0}) follows in the same partition: the new image must fit into {1}.</value></data>
+  <data name="SquashEdit_RoomGrow" xml:space="preserve"><value>Partition: {0}; it can be enlarged into free space up to {1}.</value></data>
+  <data name="SquashEdit_RoomFixed" xml:space="preserve"><value>The new image must fit into the partition ({0}): there is no free space after it.</value></data>
+  <data name="SquashEdit_LzmaWarning" xml:space="preserve"><value>This image uses the old LZMA compression, which cannot be written. The new image will be compressed with XZ: make sure the device's kernel supports SquashFS XZ.</value></data>
+  <data name="SquashEdit_ApplyTitle" xml:space="preserve"><value>Write the changes</value></data>
+  <data name="SquashEdit_ApplyButton" xml:space="preserve"><value>Apply</value></data>
+  <data name="SquashEdit_ApplyMessage" xml:space="preserve"><value>ExtDrive will build a new image ({0} compression, {1} blocks), check it, save a copy of the current image to {2} and write the new one. If it does not fit, the partition is enlarged into free space after it. Do not remove the card until it is done.</value></data>
+  <data name="SquashEdit_Done" xml:space="preserve"><value>The image was written: {0} before, {1} now.</value></data>
+  <data name="SquashEdit_PartitionGrown" xml:space="preserve"><value>The partition was enlarged from {0} to {1}.</value></data>
+  <data name="SquashEdit_Backup" xml:space="preserve"><value>A copy of the previous image: {0}</value></data>
+  <data name="SquashEdit_NoSpaceTitle" xml:space="preserve"><value>The new image does not fit</value></data>
+  <data name="SquashEdit_WriteFailedTitle" xml:space="preserve"><value>Writing failed</value></data>
+  <data name="SquashEdit_WriteFailed" xml:space="preserve"><value>{0}
+
+The partition may now hold a damaged image. The previous image is saved in {1}: write it back to the partition with an imaging tool.</value></data>
+  <data name="SquashEdit_DiscardTitle" xml:space="preserve"><value>Discard the changes</value></data>
+  <data name="SquashEdit_DiscardMessage" xml:space="preserve"><value>Forget all changes made to the image? Nothing has been written to it yet.</value></data>
+  <data name="SquashEdit_DiscardButton" xml:space="preserve"><value>Discard</value></data>
+  <data name="SquashEdit_CloseTitle" xml:space="preserve"><value>Unapplied changes</value></data>
+  <data name="SquashEdit_CloseMessage" xml:space="preserve"><value>The SquashFS image has changes that were not applied. Close it and lose them?</value></data>
+  <data name="SquashApply_build" xml:space="preserve"><value>Building the new image…</value></data>
+  <data name="SquashApply_verify" xml:space="preserve"><value>Checking the new image…</value></data>
+  <data name="SquashApply_backup" xml:space="preserve"><value>Saving a copy of the current image…</value></data>
+  <data name="SquashApply_write" xml:space="preserve"><value>Writing the new image…</value></data>
+  <data name="SquashApply_check" xml:space="preserve"><value>Reading back what was written…</value></data>
+  <data name="SquashApply_partition" xml:space="preserve"><value>Enlarging the partition…</value></data>
   <data name="Browser_JournalPending" xml:space="preserve"><value>The journal was not replayed: recent changes made before the unsafe removal are not visible.</value></data>
   <data name="Browser_Link" xml:space="preserve"><value>Symbolic link</value></data>
   <data name="Browser_BrokenLink" xml:space="preserve"><value>The link points to {0}, which does not exist on this file system.</value></data>

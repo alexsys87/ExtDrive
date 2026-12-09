@@ -1,0 +1,108 @@
+name: release
+
+# A tag "v1.2.3" (or "v1.2.3-beta.1" for a pre-release) publishes a GitHub release with the files
+# the program updates itself from (Settings → Updates):
+#   ExtDrive-netN-win-x64.msi              installer of the single exe (Program Files\ExtDrive-netN)
+#   ExtDrive-netN-win-x64-standalone.zip   the single exe
+#   ExtDrive-netN-win-x64.zip              the framework-dependent folder
+#   SHA256SUMS.txt                        checksums the updater verifies downloads against
+# The program version is the number of the tag (the suffix is dropped), so the copy built from
+# the tag never offers itself as an update. A pre-release and its final release get the same
+# MSI version; Build-Msi.ps1 allows same-version upgrades, so one replaces the other.
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Release .NET ${{ matrix.dotnet }} / Windows x64
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        dotnet: ['8', '10']
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Version from the tag
+        run: |
+          $tag = '${{ github.ref_name }}'
+          if ($tag -notmatch '^v(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$') { throw "The tag '$tag' is not v<major>.<minor>.<patch>[-suffix]." }
+          $major = [int]$Matches[1]; $minor = [int]$Matches[2]; $patch = [int]$Matches[3]
+          if ($major -gt 255 -or $minor -gt 255 -or $patch -gt 65535) { throw "The tag '$tag' does not fit the MSI version limits." }
+          "VERSION=$major.$minor.$patch" >> $env:GITHUB_ENV
+          "MSI_VERSION=$major.$minor.$patch" >> $env:GITHUB_ENV
+
+      - name: Test core
+        run: dotnet test tests/ExtDrive.Core.Tests -c Release -f net${{ matrix.dotnet }}.0 -p:Version=$env:VERSION
+
+      - name: Publish framework-dependent and standalone
+        run: |
+          $n = '${{ matrix.dotnet }}'
+          dotnet publish src/ExtDrive.App -c Release -f "net$n.0-windows" -r win-x64 --self-contained false -p:Version=$env:VERSION -o publish/framework-dependent
+          dotnet publish src/ExtDrive.App -f "net$n.0-windows" -p:PublishProfile=win-x64-standalone -p:Version=$env:VERSION -o publish/standalone
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Compress-Archive -Path publish/framework-dependent/* -DestinationPath "release/ExtDrive-net$n-win-x64.zip"
+          Compress-Archive -Path publish/standalone/ExtDrive.exe -DestinationPath "release/ExtDrive-net$n-win-x64-standalone.zip"
+
+      - name: Install WiX and standard installer UI
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.UI.wixext/5.0.2
+
+      - name: Build and test the MSI
+        run: |
+          $n = '${{ matrix.dotnet }}'
+          ./installer/Build-Msi.ps1 -PublishDirectory publish/standalone -DotNetMajor $n -ProductVersion $env:MSI_VERSION -WixPath wix -OutputPath "release/ExtDrive-net$n-win-x64.msi"
+          ./installer/Test-Msi.ps1 -MsiPath "release/ExtDrive-net$n-win-x64.msi" -PublishDirectory publish/standalone -InstallDirectory "$env:RUNNER_TEMP/ExtDrive-MSI-net$n" -LogDirectory artifacts/msi-logs
+
+      - name: Upload MSI logs
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-net${{ matrix.dotnet }}-msi-logs
+          path: artifacts/msi-logs
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-net${{ matrix.dotnet }}
+          path: release/ExtDrive-*
+          if-no-files-found: error
+
+  publish:
+    name: GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: release-net*
+          path: release
+          merge-multiple: true
+
+      - name: Checksums and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd release
+          sha256sum ExtDrive-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "ExtDrive ${TAG#v}" --generate-notes $prerelease ExtDrive-* SHA256SUMS.txt

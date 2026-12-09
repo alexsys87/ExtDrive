@@ -1,0 +1,17 @@
+<Project>
+  <!-- Native parts built by native/build.sh and the CI (see .github/workflows/build.yml):
+         native/bin/win-x64/extdrive_native.dll, native/bin/win-x64/tools/e2fsck.exe + cygwin1.dll
+         native/bin/linux-x64/libextdrive_native.so (Core tests on Linux)
+       They are copied next to the output; nothing happens while the folder is empty. -->
+  <PropertyGroup>
+    <ExtDriveNativeRoot>$(MSBuildThisFileDirectory)bin\</ExtDriveNativeRoot>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
+    <None Include="$(ExtDriveNativeRoot)win-x64\**\*" Link="%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <None Include="$(ExtDriveNativeRoot)linux-x64\**\*" Link="%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

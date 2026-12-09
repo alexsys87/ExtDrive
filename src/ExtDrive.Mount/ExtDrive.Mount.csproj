@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Explorer drives through WinFsp (Windows only): the file-system adapter, mounting, WinFsp setup.
+       Taken from LanDrive (github.com/alexsys87/LanDrive) and adapted to ExtDrive's IFileSystem. -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0-windows;net10.0-windows</TargetFrameworks>
+    <RootNamespace>ExtDrive.Mount</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExtDrive.Core\ExtDrive.Core.csproj" />
+    <ProjectReference Include="..\..\third_party\winfsp-dotnet\winfsp-dotnet.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- Allows building Windows-only (WPF) projects on Linux/macOS agents. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Company>alexsys87</Company>
+    <Product>ExtDrive</Product>
+    <Copyright>Copyright © alexsys87</Copyright>
+    <!-- Single source of the version for local and CI builds; release.yml overrides it from the tag. -->
+    <Version>0.1.0</Version>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,33 @@
+<Page
+    x:Class="ExtDrive.App.Views.Pages.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="clr-namespace:ExtDrive.App.Localization"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    ScrollViewer.CanContentScroll="False">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32,16,32,32" MaxWidth="900">
+            <TextBlock Margin="0,0,0,20" FontSize="26" FontWeight="SemiBold" Text="{loc:Tr Home_Header}" />
+
+            <ui:Card Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{loc:Tr Home_CardTitle}" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Text="{loc:Tr Home_CardText}" />
+                    <!-- Computed, localized text from the view model (refreshed on language switch). -->
+                    <TextBlock Margin="0,12,0,0" Text="{Binding ClicksText}" />
+                    <WrapPanel Margin="0,12,0,0">
+                        <ui:Button
+                            Margin="0,0,8,0"
+                            Appearance="Primary"
+                            Command="{Binding ClickCommand}"
+                            Content="{loc:Tr Home_Click}"
+                            Icon="{ui:SymbolIcon Add24}" />
+                        <ui:Button Command="{Binding ResetCommand}" Content="{loc:Tr Home_Reset}" Icon="{ui:SymbolIcon ArrowReset24}" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:Card>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

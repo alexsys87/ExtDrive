@@ -1,0 +1,111 @@
+name: build
+
+# Every push to main, every pull request and a manual run: build, test, publish, build and test the MSI.
+# The files appear under "Artifacts" of the run (kept 90 days by default).
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: WPF .NET ${{ matrix.dotnet }} / Windows x64 / MSI
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dotnet: ['8', '10']
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      # global.json selects the newest SDK; the older SDK also supplies the runtime for its tests.
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Build WPF
+        run: dotnet build src/ExtDrive.App -c Release -f net${{ matrix.dotnet }}.0-windows
+
+      - name: Test core
+        run: dotnet test tests/ExtDrive.Core.Tests -c Release -f net${{ matrix.dotnet }}.0 --logger "trx;LogFileName=tests.trx" --results-directory test-results
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ExtDrive-net${{ matrix.dotnet }}-test-results
+          path: test-results/*.trx
+          if-no-files-found: ignore
+
+      - name: Publish framework-dependent WPF
+        run: dotnet publish src/ExtDrive.App -c Release -f net${{ matrix.dotnet }}.0-windows -r win-x64 --self-contained false -o publish/framework-dependent
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ExtDrive-net${{ matrix.dotnet }}-win-x64
+          path: publish/framework-dependent
+          if-no-files-found: error
+
+      - name: Publish standalone single exe
+        run: dotnet publish src/ExtDrive.App -f net${{ matrix.dotnet }}.0-windows -p:PublishProfile=win-x64-standalone -o publish/standalone
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ExtDrive-net${{ matrix.dotnet }}-win-x64-standalone
+          path: publish/standalone/ExtDrive.exe
+          if-no-files-found: error
+
+      # Starts the real program: every page, both themes and languages (see SmokeTest.cs); exits with a code.
+      - name: Smoke test of the application
+        run: |
+          $data = Join-Path $env:LOCALAPPDATA 'ExtDrive'
+          $p = Start-Process publish/standalone/ExtDrive.exe -ArgumentList '--smoke-test' -PassThru
+          $null = $p.Handle  # keeps the exit code readable later
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The smoke test did not finish' }
+          Get-Content (Join-Path $data 'smoke.log') -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) {
+            Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue
+            throw "Smoke test failed with exit code $($p.ExitCode)"
+          }
+
+      - name: Install WiX and standard installer UI
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.UI.wixext/5.0.2
+
+      # Same MSI version as a release of the version in Directory.Build.props.
+      - name: Build MSI from standalone application
+        run: |
+          $version = [version]([xml](Get-Content -Raw Directory.Build.props)).Project.PropertyGroup.Version
+          $msiVersion = "$($version.Major).$($version.Minor).$($version.Build)"
+          "MSI version: $msiVersion"
+          ./installer/Build-Msi.ps1 -PublishDirectory publish/standalone -DotNetMajor ${{ matrix.dotnet }} -ProductVersion $msiVersion -WixPath wix -OutputPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64.msi"
+
+      - name: Test MSI installation and removal
+        run: |
+          ./installer/Test-Msi.ps1 -MsiPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64.msi" -PublishDirectory publish/standalone -InstallDirectory "$env:RUNNER_TEMP/ExtDrive-MSI-net${{ matrix.dotnet }}" -LogDirectory artifacts/msi-logs
+
+      - name: Upload MSI logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ExtDrive-net${{ matrix.dotnet }}-msi-logs
+          path: artifacts/msi-logs
+          if-no-files-found: ignore
+
+      - name: Upload MSI installer
+        uses: actions/upload-artifact@v6
+        with:
+          name: ExtDrive-net${{ matrix.dotnet }}-win-x64-msi
+          path: artifacts/*.msi
+          if-no-files-found: error

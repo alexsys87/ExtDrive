@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The .NET binding of WinFsp (src/dotnet of https://github.com/winfsp/winfsp, commit ada6de1) with one change, see README.md.
+    It loads winfsp-x64.dll from the WinFsp installation at run time. License: GPLv3 with the FLOSS exception
+    (License.txt), which allows its use in ExtDrive (GPL-2.0-or-later).
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0-windows;net10.0-windows</TargetFrameworks>
+    <AssemblyName>ExtDrive.WinFsp</AssemblyName>
+    <RootNamespace>Fsp</RootNamespace>
+    <!-- The binding derives the registry key and DLL name (winfsp-x64.dll) from its assembly's Product. -->
+    <Product>WinFsp</Product>
+    <!-- The driver version required is a constant in Interop.CheckVersion: builds may override Version. -->
+    <Version>2.0.0</Version>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Third-party code: no analyzers, no warnings. -->
+    <AnalysisLevel>none</AnalysisLevel>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <NoWarn>$(NoWarn);CS1591;CS0618;CS0649;CS0169;CS0414;CS8981;CA1416;SYSLIB0003;SYSLIB0004</NoWarn>
+    <WarningLevel>0</WarningLevel>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>

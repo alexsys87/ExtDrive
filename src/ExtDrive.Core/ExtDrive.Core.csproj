@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- UI-free logic: builds and is tested on any OS. Keep WPF types out of this project.
+       ext2/3/4 goes through the native library extdrive_native (lwext4, see native/), which the App and the
+       tests copy next to their output from native/bin/<rid>/. -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <RootNamespace>ExtDrive.Core</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Zstandard decoding for SquashFS (pure C#). -->
+    <PackageReference Include="ZstdSharp.Port" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ExtDrive.Core.Tests" />
+  </ItemGroup>
+
+</Project>

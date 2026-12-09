@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="App_Title" xml:space="preserve"><value>ExtDrive</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Error_Title" xml:space="preserve"><value>Error</value></data>
+  <data name="Nav_Home" xml:space="preserve"><value>Home</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Home_Header" xml:space="preserve"><value>Home</value></data>
+  <data name="Home_CardTitle" xml:space="preserve"><value>Sample page</value></data>
+  <data name="Home_CardText" xml:space="preserve"><value>Replace this page with the real content of ExtDrive.</value></data>
+  <data name="Home_Clicks" xml:space="preserve"><value>Button clicked {0} times</value></data>
+  <data name="Home_Click" xml:space="preserve"><value>Click</value></data>
+  <data name="Home_Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Home_ResetTitle" xml:space="preserve"><value>Reset the counter?</value></data>
+  <data name="Home_ResetMessage" xml:space="preserve"><value>The counter will start from zero again.</value></data>
+  <data name="Unit_B" xml:space="preserve"><value>B</value></data>
+  <data name="Unit_KB" xml:space="preserve"><value>KB</value></data>
+  <data name="Unit_MB" xml:space="preserve"><value>MB</value></data>
+  <data name="Unit_GB" xml:space="preserve"><value>GB</value></data>
+  <data name="Unit_TB" xml:space="preserve"><value>TB</value></data>
+  <data name="Settings_Header" xml:space="preserve"><value>Settings</value></data>
+  <data name="Settings_Appearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="Settings_Theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="Settings_ThemeDescription" xml:space="preserve"><value>"System" follows the Windows setting</value></data>
+  <data name="Theme_System" xml:space="preserve"><value>System</value></data>
+  <data name="Theme_Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Theme_Dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Settings_Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Settings_LanguageDescription" xml:space="preserve"><value>"System" uses the Windows display language</value></data>
+  <data name="Language_System" xml:space="preserve"><value>System</value></data>
+  <data name="Language_English" xml:space="preserve"><value>English</value></data>
+  <data name="Language_Russian" xml:space="preserve"><value>Русский</value></data>
+  <data name="Settings_About" xml:space="preserve"><value>About</value></data>
+  <data name="Settings_Version" xml:space="preserve"><value>Version {0} · .NET {1}</value></data>
+  <data name="Update_Section" xml:space="preserve"><value>Updates</value></data>
+  <data name="Update_Title" xml:space="preserve"><value>ExtDrive updates</value></data>
+  <data name="Update_Check" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="Update_Checking" xml:space="preserve"><value>Checking GitHub for a new version…</value></data>
+  <data name="Update_UpToDate" xml:space="preserve"><value>You have the latest version ({0}).</value></data>
+  <data name="Update_Available" xml:space="preserve"><value>Version {0} is available ({1}).</value></data>
+  <data name="Update_AvailableNoAsset" xml:space="preserve"><value>Version {0} is available, but it has no "{1}" file for this build. Open the release page to choose a file.</value></data>
+  <data name="Update_Prerelease" xml:space="preserve"><value>pre-release</value></data>
+  <data name="Update_CheckFailed" xml:space="preserve"><value>Could not check for updates: {0}</value></data>
+  <data name="Update_Download" xml:space="preserve"><value>Download</value></data>
+  <data name="Update_Downloading" xml:space="preserve"><value>Downloading {0}…</value></data>
+  <data name="Update_DownloadingProgress" xml:space="preserve"><value>Downloading {0}: {1} of {2}</value></data>
+  <data name="Update_DownloadFailed" xml:space="preserve"><value>Could not download the update: {0}</value></data>
+  <data name="Update_Cancelled" xml:space="preserve"><value>Cancelled.</value></data>
+  <data name="Update_DownloadedInstaller" xml:space="preserve"><value>The installer is downloaded and its SHA-256 checked: {0}</value></data>
+  <data name="Update_DownloadedArchive" xml:space="preserve"><value>The archive is downloaded and its SHA-256 checked: {0}
+Close ExtDrive and unpack the archive over the current copy.</value></data>
+  <data name="Update_Install" xml:space="preserve"><value>Install</value></data>
+  <data name="Update_InstallConfirmTitle" xml:space="preserve"><value>Install the update?</value></data>
+  <data name="Update_InstallConfirmMessage" xml:space="preserve"><value>ExtDrive will close and the installer of the new version will start.</value></data>
+  <data name="Update_ShowInFolder" xml:space="preserve"><value>Show in folder</value></data>
+  <data name="Update_ReleaseNotes" xml:space="preserve"><value>What's new</value></data>
+  <data name="Update_CheckAutomatically" xml:space="preserve"><value>Check for updates at startup</value></data>
+  <data name="Update_CheckAutomaticallyDescription" xml:space="preserve"><value>At most once a day ExtDrive asks GitHub whether a new release is out. Nothing is downloaded without your consent.</value></data>
+  <data name="Update_IncludePrereleases" xml:space="preserve"><value>Offer pre-release versions</value></data>
+  <data name="Update_IncludePrereleasesDescription" xml:space="preserve"><value>Also offer releases marked on GitHub as pre-release. They may be less stable.</value></data>
+  <data name="Settings_AboutText" xml:space="preserve"><value>A Windows desktop application.</value></data>
+</root>

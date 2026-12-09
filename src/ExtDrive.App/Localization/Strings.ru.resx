@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="App_Title" xml:space="preserve"><value>ExtDrive</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="Error_Title" xml:space="preserve"><value>Ошибка</value></data>
+  <data name="Nav_Home" xml:space="preserve"><value>Главная</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Home_Header" xml:space="preserve"><value>Главная</value></data>
+  <data name="Home_CardTitle" xml:space="preserve"><value>Пример страницы</value></data>
+  <data name="Home_CardText" xml:space="preserve"><value>Замените эту страницу настоящим содержимым ExtDrive.</value></data>
+  <data name="Home_Clicks" xml:space="preserve"><value>Кнопка нажата {0} раз</value></data>
+  <data name="Home_Click" xml:space="preserve"><value>Нажать</value></data>
+  <data name="Home_Reset" xml:space="preserve"><value>Сбросить</value></data>
+  <data name="Home_ResetTitle" xml:space="preserve"><value>Сбросить счётчик?</value></data>
+  <data name="Home_ResetMessage" xml:space="preserve"><value>Счётчик снова начнётся с нуля.</value></data>
+  <data name="Unit_B" xml:space="preserve"><value>Б</value></data>
+  <data name="Unit_KB" xml:space="preserve"><value>КБ</value></data>
+  <data name="Unit_MB" xml:space="preserve"><value>МБ</value></data>
+  <data name="Unit_GB" xml:space="preserve"><value>ГБ</value></data>
+  <data name="Unit_TB" xml:space="preserve"><value>ТБ</value></data>
+  <data name="Settings_Header" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Settings_Appearance" xml:space="preserve"><value>Оформление</value></data>
+  <data name="Settings_Theme" xml:space="preserve"><value>Тема</value></data>
+  <data name="Settings_ThemeDescription" xml:space="preserve"><value>«Системная» следует настройке Windows</value></data>
+  <data name="Theme_System" xml:space="preserve"><value>Системная</value></data>
+  <data name="Theme_Light" xml:space="preserve"><value>Светлая</value></data>
+  <data name="Theme_Dark" xml:space="preserve"><value>Тёмная</value></data>
+  <data name="Settings_Language" xml:space="preserve"><value>Язык</value></data>
+  <data name="Settings_LanguageDescription" xml:space="preserve"><value>«Системный» использует язык интерфейса Windows</value></data>
+  <data name="Language_System" xml:space="preserve"><value>Системный</value></data>
+  <data name="Language_English" xml:space="preserve"><value>English</value></data>
+  <data name="Language_Russian" xml:space="preserve"><value>Русский</value></data>
+  <data name="Settings_About" xml:space="preserve"><value>О программе</value></data>
+  <data name="Settings_Version" xml:space="preserve"><value>Версия {0} · .NET {1}</value></data>
+  <data name="Update_Section" xml:space="preserve"><value>Обновления</value></data>
+  <data name="Update_Title" xml:space="preserve"><value>Обновления ExtDrive</value></data>
+  <data name="Update_Check" xml:space="preserve"><value>Проверить обновления</value></data>
+  <data name="Update_Checking" xml:space="preserve"><value>Поиск новой версии на GitHub…</value></data>
+  <data name="Update_UpToDate" xml:space="preserve"><value>Установлена последняя версия ({0}).</value></data>
+  <data name="Update_Available" xml:space="preserve"><value>Доступна версия {0} ({1}).</value></data>
+  <data name="Update_AvailableNoAsset" xml:space="preserve"><value>Доступна версия {0}, но в ней нет файла «{1}» для этой сборки. Откройте страницу релиза, чтобы выбрать файл.</value></data>
+  <data name="Update_Prerelease" xml:space="preserve"><value>предварительная</value></data>
+  <data name="Update_CheckFailed" xml:space="preserve"><value>Не удалось проверить обновления: {0}</value></data>
+  <data name="Update_Download" xml:space="preserve"><value>Скачать</value></data>
+  <data name="Update_Downloading" xml:space="preserve"><value>Загрузка {0}…</value></data>
+  <data name="Update_DownloadingProgress" xml:space="preserve"><value>Загрузка {0}: {1} из {2}</value></data>
+  <data name="Update_DownloadFailed" xml:space="preserve"><value>Не удалось скачать обновление: {0}</value></data>
+  <data name="Update_Cancelled" xml:space="preserve"><value>Отменено.</value></data>
+  <data name="Update_DownloadedInstaller" xml:space="preserve"><value>Установщик скачан, SHA-256 проверена: {0}</value></data>
+  <data name="Update_DownloadedArchive" xml:space="preserve"><value>Архив скачан, SHA-256 проверена: {0}
+Закройте ExtDrive и распакуйте архив поверх текущей копии.</value></data>
+  <data name="Update_Install" xml:space="preserve"><value>Установить</value></data>
+  <data name="Update_InstallConfirmTitle" xml:space="preserve"><value>Установить обновление?</value></data>
+  <data name="Update_InstallConfirmMessage" xml:space="preserve"><value>ExtDrive закроется, и запустится установщик новой версии.</value></data>
+  <data name="Update_ShowInFolder" xml:space="preserve"><value>Показать в папке</value></data>
+  <data name="Update_ReleaseNotes" xml:space="preserve"><value>Что нового</value></data>
+  <data name="Update_CheckAutomatically" xml:space="preserve"><value>Проверять обновления при запуске</value></data>
+  <data name="Update_CheckAutomaticallyDescription" xml:space="preserve"><value>Не чаще раза в сутки ExtDrive спрашивает у GitHub, вышел ли новый релиз. Без вашего согласия ничего не скачивается.</value></data>
+  <data name="Update_IncludePrereleases" xml:space="preserve"><value>Предлагать предварительные версии</value></data>
+  <data name="Update_IncludePrereleasesDescription" xml:space="preserve"><value>Предлагать и релизы, отмеченные на GitHub как предварительные. Они могут быть менее стабильны.</value></data>
+  <data name="Settings_AboutText" xml:space="preserve"><value>Настольное приложение для Windows.</value></data>
+</root>

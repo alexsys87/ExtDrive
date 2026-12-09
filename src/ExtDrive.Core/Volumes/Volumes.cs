@@ -236,6 +236,8 @@ public sealed class OpenedVolume : IDisposable
             var device = new SubBlockDevice(parent, source.Offset, source.Length);
             IFileSystem fs = probe.Kind switch
             {
+                // lwext4 does not open inline_data, casefold, large_dir, ea_inode: ExtDrive's own reader, read-only.
+                FsKind.Ext2 or FsKind.Ext3 or FsKind.Ext4 when probe.Ext is { NeedsManagedReader: true } => ExtReader.Open(device),
                 FsKind.Ext2 or FsKind.Ext3 or FsKind.Ext4 => ExtFileSystem.Open(device, new ExtOpenOptions
                 {
                     ReadOnly = !writable,

@@ -52,7 +52,7 @@ public sealed partial class OpenVolume : LocalizedViewModel
     public string AccessText => IsReadOnly ? Loc.Get("Volume_ReadOnly") : Loc.Get("Volume_ReadWrite");
 
     /// <summary>Opened read-only although the journal was not replayed: recent changes may be missing.</summary>
-    public bool JournalPending => FileSystem is ExtFileSystem { JournalPending: true };
+    public bool JournalPending => FileSystem is ExtFileSystem { JournalPending: true } or ExtReader { JournalPending: true };
 
     public bool JournalReplayed => FileSystem is ExtFileSystem { JournalReplayed: true };
 

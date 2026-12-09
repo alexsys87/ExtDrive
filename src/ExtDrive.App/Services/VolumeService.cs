@@ -200,14 +200,16 @@ public sealed partial class VolumeService : ObservableObject, IDisposable
             return existing;
         }
 
-        if (partition.IsExt && !NativeAvailable)
+        // inline_data, casefold, large_dir, ea_inode: lwext4 does not open them, the C# reader does (read-only).
+        bool managedReader = partition.Probe.Ext is { NeedsManagedReader: true };
+        if (partition.IsExt && !managedReader && !NativeAvailable)
         {
             await _dialogs.AlertAsync(Loc.Get("Error_Title"), Loc.Get("Error_NativeMissing"));
             return null;
         }
 
         bool ro = readOnly ?? _settings.Settings.OpenReadOnly;
-        if (partition.Source.IsSystemDisk)
+        if (partition.Source.IsSystemDisk || managedReader)
         {
             ro = true;
         }
@@ -256,6 +258,11 @@ public sealed partial class VolumeService : ObservableObject, IDisposable
         if (volume.JournalReplayed)
         {
             await _dialogs.AlertAsync(Loc.Get("Journal_Title"), Loc.Get("Journal_Replayed"));
+        }
+        else if (volume.FileSystem is ExtReader { JournalReplayed: true } reader)
+        {
+            await _dialogs.AlertAsync(Loc.Get("Journal_Title"),
+                Loc.Format("Journal_ReplayedInMemory", string.Join(", ", reader.Superblock.ManagedReadFeatures)));
         }
 
         if (browse)

@@ -75,6 +75,7 @@ S = [
 ("Journal_Message", "The device was removed without unmounting: the journal holds changes that were not written to their place. Replaying the journal (as Linux does) is recommended before writing.", "Устройство было извлечено без отключения: в журнале есть изменения, не записанные на место. Перед записью рекомендуется применить журнал (как это делает Linux)."),
 ("Journal_Replay", "Replay the journal", "Применить журнал"),
 ("Journal_ReadOnly", "Open read-only", "Открыть только для чтения"),
+("Journal_ReplayedInMemory", "This file system uses features ExtDrive can only read ({0}), so the journal was replayed in memory: you see the files as they are after recovery, but the card itself is unchanged. To write the recovery to the card, use the Check & repair page.", "В этой файловой системе есть возможности, которые ExtDrive может только читать ({0}), поэтому журнал применён в памяти: файлы показаны такими, какими они станут после восстановления, но сама карта не изменена. Чтобы записать восстановление на карту, воспользуйтесь страницей «Проверка»."),
 ("Journal_Replayed", "The journal was replayed: the file system is consistent again. A full check on the Check & repair page is still a good idea.", "Журнал применён: файловая система снова согласована. Полная проверка на странице «Проверка» всё же не помешает."),
 
 ("Volume_ReadOnly", "read-only", "только чтение"),

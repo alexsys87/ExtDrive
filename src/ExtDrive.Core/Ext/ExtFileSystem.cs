@@ -109,10 +109,12 @@ public sealed class ExtFileSystem : IFileSystem
         var head = device.ReadBytesClamped(0, 2048);
         var sb = ExtSuperblock.Parse(head.AsSpan(1024, 1024))
             ?? throw new FsException(FsError.Corrupt, "No ext2/ext3/ext4 superblock found.");
-        if (!sb.CanOpen)
+        if (!sb.NativeCanOpen)
         {
+            var features = sb.CanOpen ? sb.ManagedReadFeatures : sb.UnsupportedFeatures;
             throw new FsException(FsError.NotSupported,
-                "The file system uses features ExtDrive does not support: " + string.Join(", ", sb.UnsupportedFeatures));
+                "The file system uses features lwext4 does not support: " + string.Join(", ", features)
+                + (sb.CanOpen ? " (ExtReader opens it read-only)." : "."));
         }
 
         bool readOnly = options.ReadOnly || !device.CanWrite || !sb.CanWrite;

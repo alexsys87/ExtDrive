@@ -67,6 +67,7 @@
   <data name="Journal_Message" xml:space="preserve"><value>The device was removed without unmounting: the journal holds changes that were not written to their place. Replaying the journal (as Linux does) is recommended before writing.</value></data>
   <data name="Journal_Replay" xml:space="preserve"><value>Replay the journal</value></data>
   <data name="Journal_ReadOnly" xml:space="preserve"><value>Open read-only</value></data>
+  <data name="Journal_ReplayedInMemory" xml:space="preserve"><value>This file system uses features ExtDrive can only read ({0}), so the journal was replayed in memory: you see the files as they are after recovery, but the card itself is unchanged. To write the recovery to the card, use the Check &amp; repair page.</value></data>
   <data name="Journal_Replayed" xml:space="preserve"><value>The journal was replayed: the file system is consistent again. A full check on the Check &amp; repair page is still a good idea.</value></data>
   <data name="Volume_ReadOnly" xml:space="preserve"><value>read-only</value></data>
   <data name="Volume_ReadWrite" xml:space="preserve"><value>read-write</value></data>

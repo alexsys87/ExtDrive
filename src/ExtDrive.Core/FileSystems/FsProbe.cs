@@ -162,8 +162,14 @@ public sealed record ExtSuperblock
     public const uint IncompatRecover = 0x4;
     public const uint IncompatJournalDev = 0x8;
 
-    /// <summary>Incompatible features lwext4 (and so ExtDrive) understands.</summary>
+    /// <summary>Incompatible features lwext4 understands: such file systems are opened for writing.</summary>
     public const uint SupportedIncompat = 0x2 | 0x4 | 0x10 | 0x40 | 0x80 | 0x100 | 0x200 | 0x2000;
+
+    /// <summary>
+    /// Incompatible features lwext4 does not understand but ExtDrive's own reader (<c>ExtReader</c>) does:
+    /// ea_inode, large_dir, inline_data, casefold. Such file systems are opened read-only.
+    /// </summary>
+    public const uint ManagedReadIncompat = 0x400 | 0x4000 | 0x8000 | 0x20000;
 
     /// <summary>Read-only compatible features lwext4 can write.</summary>
     public const uint WritableRoCompat = 0x1 | 0x2 | 0x8 | 0x10 | 0x20 | 0x40 | 0x400;
@@ -255,14 +261,26 @@ public sealed record ExtSuperblock
     }
 
     /// <summary>Incompatible features that prevent opening the file system at all.</summary>
-    public IReadOnlyList<string> UnsupportedFeatures => Names(IncompatNames, FeatureIncompat & ~SupportedIncompat);
+    public IReadOnlyList<string> UnsupportedFeatures =>
+        Names(IncompatNames, FeatureIncompat & ~(SupportedIncompat | ManagedReadIncompat));
+
+    /// <summary>Incompatible features lwext4 does not open: they are read by ExtDrive's own reader.</summary>
+    public IReadOnlyList<string> ManagedReadFeatures => Names(IncompatNames, FeatureIncompat & ManagedReadIncompat);
 
     /// <summary>Features that allow only read-only access.</summary>
-    public IReadOnlyList<string> ReadOnlyFeatures => Names(RoCompatNames, FeatureRoCompat & ~WritableRoCompat);
+    public IReadOnlyList<string> ReadOnlyFeatures =>
+        [.. ManagedReadFeatures, .. Names(RoCompatNames, FeatureRoCompat & ~WritableRoCompat)];
 
-    public bool CanOpen => (FeatureIncompat & ~SupportedIncompat) == 0;
+    /// <summary>The file system can be opened (by lwext4 or, read-only, by ExtDrive's own reader).</summary>
+    public bool CanOpen => (FeatureIncompat & ~(SupportedIncompat | ManagedReadIncompat)) == 0;
 
-    public bool CanWrite => CanOpen && (FeatureRoCompat & ~WritableRoCompat) == 0;
+    /// <summary>lwext4 can open the file system.</summary>
+    public bool NativeCanOpen => (FeatureIncompat & ~SupportedIncompat) == 0;
+
+    /// <summary>Only ExtDrive's own read-only reader can open the file system (lwext4 cannot).</summary>
+    public bool NeedsManagedReader => CanOpen && !NativeCanOpen;
+
+    public bool CanWrite => NativeCanOpen && (FeatureRoCompat & ~WritableRoCompat) == 0;
 
     public IReadOnlyList<string> FeatureNames =>
         [.. Names(CompatNames, FeatureCompat), .. Names(IncompatNames, FeatureIncompat), .. Names(RoCompatNames, FeatureRoCompat)];

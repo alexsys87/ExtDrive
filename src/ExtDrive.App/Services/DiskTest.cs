@@ -35,11 +35,12 @@ public static class DiskTest
                 Step($"disk {d.Number}: {d.Model} {d.Size} bytes, bus {d.BusType}, sector {d.SectorSize}, external {d.IsExternal}, system {d.IsSystem}");
             }
 
-            var disk = disks.LastOrDefault(d => !d.IsSystem && d.BusType is StorageBusType.Virtual or StorageBusType.FileBackedVirtual)
-                ?? throw new InvalidOperationException("No virtual disk attached");
+            var disk = disks.Where(d => !d.IsSystem && d.BusType is StorageBusType.Virtual or StorageBusType.FileBackedVirtual).ToList() is { Count: > 0 } virtualDisks
+                ? virtualDisks[^1]
+                : throw new InvalidOperationException("No virtual disk attached");
             var scanned = DeviceScanner.ScanDisks(includeInternal: true).Single(s => s.Disk?.Number == disk.Number);
             Step($"scanned {scanned.Title}: {scanned.Scheme}, {scanned.Partitions.Count} partition(s) {scanned.Error}");
-            var partition = scanned.Partitions.First();
+            var partition = scanned.Partitions[0];
             var source = partition.Source;
             Step($"partition {source.PartitionNumber} at {source.Offset}, {source.Length} bytes, now {partition.Probe.KindName}");
 
@@ -72,7 +73,7 @@ public static class DiskTest
 
             Step("image written to the partition");
 
-            var probe = DeviceScanner.ScanDisks(includeInternal: true).Single(s => s.Disk?.Number == disk.Number).Partitions.First();
+            var probe = DeviceScanner.ScanDisks(includeInternal: true).Single(s => s.Disk?.Number == disk.Number).Partitions[0];
             Step($"probe after writing: {probe.Probe.KindName} '{probe.Probe.Label}'");
             Assert(probe.Probe.IsExt, "ext found on the partition");
 
@@ -99,7 +100,7 @@ public static class DiskTest
 
             foreach (var mode in new[] { FsckMode.CheckOnly, FsckMode.Repair })
             {
-                IDisposable? lck = mode == FsckMode.CheckOnly ? null : WindowsDisks.LockVolumes(disk.Number, source.Offset, source.Length);
+                VolumeLock? lck = mode == FsckMode.CheckOnly ? null : WindowsDisks.LockVolumes(disk.Number, source.Offset, source.Length);
                 try
                 {
                     Step("e2fsck " + string.Join(' ', E2fsck.Arguments(source, mode, windows: true)));

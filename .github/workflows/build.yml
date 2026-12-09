@@ -1,6 +1,10 @@
 name: build
 
-# Every push to main, every pull request and a manual run: build, test, publish, build and test the MSI.
+# Every push to main, every pull request and a manual run:
+#   linux          lwext4 layer against e2fsck (random writes, unsafe removal + journal replay), Core tests on Linux
+#   native-windows extdrive_native.dll (MSYS2/MinGW) and e2fsck/mke2fs for Windows (Cygwin)
+#   build          WPF app for .NET 8 and 10 with the native parts, Core tests on Windows, smoke test, mount test
+#                  through WinFsp, MSI and the setup with WinFsp
 # The files appear under "Artifacts" of the run (kept 90 days by default).
 
 on:
@@ -13,8 +17,82 @@ permissions:
   contents: read
 
 jobs:
+  linux:
+    name: Native layer + Core tests / Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install e2fsprogs and squashfs-tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq e2fsprogs squashfs-tools
+
+      - name: Build libextdrive_native.so
+        run: native/build.sh native/bin/linux-x64
+
+      - name: lwext4 against e2fsck (random writes, unsafe removal, journal replay)
+        run: native/tests/run_stress.sh 600 "1 2"
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Test core (Linux)
+        env:
+          EXTDRIVE_REQUIRE_NATIVE: '1'
+        run: dotnet test tests/ExtDrive.Core.Tests -c Release --logger "trx;LogFileName=tests.trx" --results-directory test-results
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ExtDrive-linux-test-results
+          path: test-results/*.trx
+          if-no-files-found: ignore
+
+  native-windows:
+    name: Native parts / Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+
+      - name: Build extdrive_native.dll (MinGW)
+        shell: msys2 {0}
+        run: native/build.sh native/bin/win-x64 windows
+
+      - uses: cygwin/cygwin-install-action@v4
+        with:
+          packages: gcc-core make curl
+
+      - name: Build e2fsck and mke2fs (Cygwin)
+        shell: C:\cygwin\bin\bash.exe --login -eo pipefail -o igncr '{0}'
+        env:
+          CHERE_INVOKING: '1'
+        run: |
+          cd "$(cygpath -u "$GITHUB_WORKSPACE")"
+          native/build-e2fsprogs-cygwin.sh native/bin/win-x64/tools
+
+      - name: Third-party licenses
+        shell: pwsh
+        run: |
+          Copy-Item native/lwext4/LICENSE native/bin/win-x64/tools/lwext4-LICENSE.txt
+          Get-ChildItem -Recurse native/bin/win-x64 | Select-Object FullName, Length
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: native-win-x64
+          path: native/bin/win-x64
+          if-no-files-found: error
+
   build:
-    name: WPF .NET ${{ matrix.dotnet }} / Windows x64 / MSI
+    name: WPF .NET ${{ matrix.dotnet }} / Windows x64 / setup
+    needs: native-windows
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -26,6 +104,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - uses: actions/download-artifact@v7
+        with:
+          name: native-win-x64
+          path: native/bin/win-x64
+
       # global.json selects the newest SDK; the older SDK also supplies the runtime for its tests.
       - uses: actions/setup-dotnet@v5
         with:
@@ -36,7 +119,9 @@ jobs:
       - name: Build WPF
         run: dotnet build src/ExtDrive.App -c Release -f net${{ matrix.dotnet }}.0-windows
 
-      - name: Test core
+      - name: Test core (Windows, Cygwin e2fsck/mke2fs)
+        env:
+          EXTDRIVE_REQUIRE_NATIVE: '1'
         run: dotnet test tests/ExtDrive.Core.Tests -c Release -f net${{ matrix.dotnet }}.0 --logger "trx;LogFileName=tests.trx" --results-directory test-results
 
       - name: Upload test results
@@ -95,12 +180,41 @@ jobs:
         run: |
           ./installer/Test-Msi.ps1 -MsiPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64.msi" -PublishDirectory publish/standalone -InstallDirectory "$env:RUNNER_TEMP/ExtDrive-MSI-net${{ matrix.dotnet }}" -LogDirectory artifacts/msi-logs
 
-      - name: Upload MSI logs
+      # The official WinFsp installer from its latest GitHub release goes into the setup bundle.
+      - name: Download WinFsp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo winfsp/winfsp --pattern 'winfsp-*.msi' --dir winfsp
+          Get-ChildItem winfsp
+
+      - name: Build setup with WinFsp
+        run: |
+          $version = [version]([xml](Get-Content -Raw Directory.Build.props)).Project.PropertyGroup.Version
+          $winfsp = (Get-ChildItem winfsp/winfsp-*.msi | Select-Object -First 1).FullName
+          ./installer/Build-Bundle.ps1 -MsiPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64.msi" -WinFspMsiPath $winfsp -DotNetMajor ${{ matrix.dotnet }} -ProductVersion "$($version.Major).$($version.Minor).$($version.Build)" -WixPath wix -OutputPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64-setup.exe"
+
+      # The installed program mounts an ext4 image (made by the Cygwin mke2fs) through WinFsp, works with the drive
+      # through ordinary Windows file APIs, unmounts and has e2fsck check the result (see MountTest.cs).
+      - name: Test setup, WinFsp and a mounted ext4 drive
+        timeout-minutes: 20
+        run: |
+          $image = Join-Path $env:RUNNER_TEMP 'mount-test.img'
+          $f = [IO.File]::Create($image); $f.SetLength(256MB); $f.Dispose()
+          $env:MKE2FS_CONFIG = '/cygdrive/' + ((Resolve-Path native/bin/win-x64/tools/mke2fs.conf).Path -replace '^([A-Za-z]):', { $_.Groups[1].Value.ToLower() } -replace '\\', '/')
+          $cyg = '/cygdrive/' + ($image.Substring(0,1).ToLower()) + ($image.Substring(2) -replace '\\', '/')
+          & native/bin/win-x64/tools/mke2fs.exe -q -F -t ext4 -L mounttest $cyg
+          if ($LASTEXITCODE -ne 0) { throw "mke2fs failed: $LASTEXITCODE" }
+          ./installer/Test-Bundle.ps1 -SetupPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64-setup.exe" -DotNetMajor ${{ matrix.dotnet }} -MountTests @($image) -LogDirectory artifacts/bundle-logs
+
+      - name: Upload setup and MSI logs
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: ExtDrive-net${{ matrix.dotnet }}-msi-logs
-          path: artifacts/msi-logs
+          name: ExtDrive-net${{ matrix.dotnet }}-setup-logs
+          path: |
+            artifacts/msi-logs
+            artifacts/bundle-logs
           if-no-files-found: ignore
 
       - name: Upload MSI installer
@@ -108,4 +222,11 @@ jobs:
         with:
           name: ExtDrive-net${{ matrix.dotnet }}-win-x64-msi
           path: artifacts/*.msi
+          if-no-files-found: error
+
+      - name: Upload setup
+        uses: actions/upload-artifact@v6
+        with:
+          name: ExtDrive-net${{ matrix.dotnet }}-win-x64-setup
+          path: artifacts/*-setup.exe
           if-no-files-found: error

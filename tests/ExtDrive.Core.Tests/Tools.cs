@@ -75,6 +75,13 @@ internal static class Tools
         }
 
         info.Environment["LANG"] = "C";
+        var conf = Path.Combine(Path.GetDirectoryName(tool) ?? ".", "mke2fs.conf");
+        if (OperatingSystem.IsWindows() && File.Exists(conf))
+        {
+            info.Environment["MKE2FS_CONFIG"] = E2fsck.CygwinPath(conf);
+            info.Environment["CYGWIN"] = "nodosfilewarning";
+        }
+
         using var p = Process.Start(info)!;
         var stdout = p.StandardOutput.ReadToEndAsync();
         var stderr = p.StandardError.ReadToEndAsync();

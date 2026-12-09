@@ -5,6 +5,7 @@
 # Cygwin names Windows disks /dev/sda (\\.\PhysicalDrive0), /dev/sdb..., which ExtDrive passes to e2fsck with the
 # partition offset as an io option ("/dev/sdb?offset=4194304").
 set -euo pipefail
+set -x
 version="${E2FSPROGS_VERSION:-1.47.4}"
 out="$(realpath -m "${1:?output directory}")"
 work="$(mktemp -d)"
@@ -34,8 +35,10 @@ cp NOTICE "$out/e2fsprogs-NOTICE.txt" 2>/dev/null || true
 cp COPYING "$out/e2fsprogs-COPYING.txt" 2>/dev/null || true
 
 # Cygwin runtime DLLs used by the programs (cygwin1.dll and anything else from /usr/bin).
+cp /usr/bin/cygwin1.dll "$out/"
 for exe in "$out/e2fsck.exe" "$out/mke2fs.exe"; do
-  ldd "$exe" | awk '{print $3}' | grep -i '^/usr/bin/' | while read -r dll; do cp -u "$dll" "$out/"; done
+  ldd "$exe" || true
+  ldd "$exe" | awk '$3 ~ /^\/usr\/bin\// {print $3}' | while read -r dll; do cp -u "$dll" "$out/"; done
 done
 cp /usr/share/doc/Cygwin/CYGWIN_LICENSE "$out/cygwin-LICENSE.txt" 2>/dev/null || true
 

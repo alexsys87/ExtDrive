@@ -1,0 +1,53 @@
+name: native
+
+# Native parts for Windows, used by build.yml and release.yml:
+#   extdrive_native.dll  lwext4 + native/extdrive (MSYS2 MinGW-w64)
+#   tools/               e2fsck.exe, mke2fs.exe and the Cygwin DLLs they need (e2fsprogs built under Cygwin)
+# Uploaded as the artifact "native-win-x64" (the content of native/bin/win-x64).
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Native parts / Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+
+      - name: Build extdrive_native.dll (MinGW)
+        shell: msys2 {0}
+        run: native/build.sh native/bin/win-x64 windows
+
+      - uses: cygwin/cygwin-install-action@v4
+        with:
+          packages: gcc-core make curl
+
+      - name: Build e2fsck and mke2fs (Cygwin)
+        shell: C:\cygwin\bin\bash.exe --login -eo pipefail -o igncr '{0}'
+        env:
+          CHERE_INVOKING: '1'
+        run: |
+          cd "$(cygpath -u "$GITHUB_WORKSPACE")"
+          native/build-e2fsprogs-cygwin.sh native/bin/win-x64/tools
+
+      - name: Third-party licenses
+        shell: pwsh
+        run: |
+          Copy-Item native/lwext4/LICENSE native/bin/win-x64/tools/lwext4-LICENSE.txt
+          Get-ChildItem -Recurse native/bin/win-x64 | Select-Object FullName, Length
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: native-win-x64
+          path: native/bin/win-x64
+          if-no-files-found: error
+

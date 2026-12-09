@@ -2,6 +2,7 @@ name: release
 
 # A tag "v1.2.3" (or "v1.2.3-beta.1" for a pre-release) publishes a GitHub release with the files
 # the program updates itself from (Settings → Updates):
+#   ExtDrive-netN-win-x64-setup.exe        setup: WinFsp (when missing) + the MSI
 #   ExtDrive-netN-win-x64.msi              installer of the single exe (Program Files\ExtDrive-netN)
 #   ExtDrive-netN-win-x64-standalone.zip   the single exe
 #   ExtDrive-netN-win-x64.zip              the framework-dependent folder
@@ -18,8 +19,12 @@ permissions:
   contents: read
 
 jobs:
+  native-windows:
+    uses: ./.github/workflows/native.yml
+
   build:
     name: Release .NET ${{ matrix.dotnet }} / Windows x64
+    needs: native-windows
     runs-on: windows-latest
     strategy:
       matrix:
@@ -29,6 +34,11 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: native-win-x64
+          path: native/bin/win-x64
 
       - uses: actions/setup-dotnet@v5
         with:
@@ -46,6 +56,8 @@ jobs:
           "MSI_VERSION=$major.$minor.$patch" >> $env:GITHUB_ENV
 
       - name: Test core
+        env:
+          EXTDRIVE_REQUIRE_NATIVE: '1'
         run: dotnet test tests/ExtDrive.Core.Tests -c Release -f net${{ matrix.dotnet }}.0 -p:Version=$env:VERSION
 
       - name: Publish framework-dependent and standalone
@@ -67,6 +79,16 @@ jobs:
           $n = '${{ matrix.dotnet }}'
           ./installer/Build-Msi.ps1 -PublishDirectory publish/standalone -DotNetMajor $n -ProductVersion $env:MSI_VERSION -WixPath wix -OutputPath "release/ExtDrive-net$n-win-x64.msi"
           ./installer/Test-Msi.ps1 -MsiPath "release/ExtDrive-net$n-win-x64.msi" -PublishDirectory publish/standalone -InstallDirectory "$env:RUNNER_TEMP/ExtDrive-MSI-net$n" -LogDirectory artifacts/msi-logs
+
+      # Setup with the official WinFsp installer: installs WinFsp when missing, then the MSI.
+      - name: Build setup with WinFsp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $n = '${{ matrix.dotnet }}'
+          gh release download --repo winfsp/winfsp --pattern 'winfsp-*.msi' --dir winfsp
+          $winfsp = (Get-ChildItem winfsp/winfsp-*.msi | Select-Object -First 1).FullName
+          ./installer/Build-Bundle.ps1 -MsiPath "release/ExtDrive-net$n-win-x64.msi" -WinFspMsiPath $winfsp -DotNetMajor $n -ProductVersion $env:MSI_VERSION -WixPath wix -OutputPath "release/ExtDrive-net$n-win-x64-setup.exe"
 
       - name: Upload MSI logs
         if: failure()

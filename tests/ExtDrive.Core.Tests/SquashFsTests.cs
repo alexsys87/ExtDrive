@@ -82,7 +82,7 @@ public sealed class SquashFsTests
     [InlineData("gzip", "-noI -noD -noF")]
     public void Image_made_by_mksquashfs_reads_back(string compressor, string options)
     {
-        var mksquashfs = Tools.Find("mksquashfs");
+        var mksquashfs = Tools.Find("mksquashfs", required: OperatingSystem.IsLinux());
         if (mksquashfs is null)
         {
             return;

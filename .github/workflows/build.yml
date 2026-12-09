@@ -208,7 +208,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "mke2fs failed: $LASTEXITCODE" }
           ./installer/Test-Bundle.ps1 -SetupPath "artifacts/ExtDrive-net${{ matrix.dotnet }}-win-x64-setup.exe" -DotNetMajor ${{ matrix.dotnet }} -MountTests @($image) -LogDirectory artifacts/bundle-logs
           "--- e2fsck of the image after the mount test (output through a pipe, as ExtDrive reads it)"
-          & native/bin/win-x64/tools/e2fsck.exe -f -n -C 2 $cyg 2>&1 | ForEach-Object { "> $_" }
+          & native/bin/win-x64/tools/e2fsck.exe -f -n -C 2 $cyg 2>&1 | Where-Object { "$_" -notmatch '^\d+ \d+ \d+ ' } | ForEach-Object { "> $_" }
           "exit code $LASTEXITCODE"
 
       - name: Upload setup and MSI logs

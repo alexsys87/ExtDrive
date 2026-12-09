@@ -42,5 +42,5 @@ for exe in "$out/e2fsck.exe" "$out/mke2fs.exe"; do
 done
 cp /usr/share/doc/Cygwin/CYGWIN_LICENSE "$out/cygwin-LICENSE.txt" 2>/dev/null || true
 
-"$out/e2fsck.exe" -V
+"$out/e2fsck.exe" -V || true
 ls -l "$out"

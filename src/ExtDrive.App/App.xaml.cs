@@ -25,6 +25,15 @@ public partial class App : Application
         IsSmokeTest = e.Args.Contains(SmokeTest.Argument, StringComparer.OrdinalIgnoreCase);
         DispatcherUnhandledException += OnUnhandledException;
 
+        int diskTest = Array.FindIndex(e.Args, a => string.Equals(a, DiskTest.Argument, StringComparison.OrdinalIgnoreCase));
+        if (diskTest >= 0 && diskTest + 1 < e.Args.Length)
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            string image = e.Args[diskTest + 1];
+            Dispatcher.BeginInvoke(async () => Shutdown(await Task.Run(() => DiskTest.RunAsync(image))));
+            return;
+        }
+
         int mountTest = Array.FindIndex(e.Args, a => string.Equals(a, MountTest.Argument, StringComparison.OrdinalIgnoreCase));
         if (mountTest >= 0 && mountTest + 1 < e.Args.Length)
         {

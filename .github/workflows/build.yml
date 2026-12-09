@@ -131,6 +131,39 @@ jobs:
             throw "Smoke test failed with exit code $($p.ExitCode)"
           }
 
+      # The physical-disk path on a virtual disk: diskpart attaches a VHD with one MBR partition without a file
+      # system, the program writes an ext4 image into it through \\.\PhysicalDriveN, opens it like a card, writes
+      # files and has e2fsck check and repair it as /dev/sdX?offset=... (see DiskTest.cs).
+      - name: Physical disk test (VHD)
+        timeout-minutes: 10
+        run: |
+          $vhd = Join-Path $env:RUNNER_TEMP 'disk-test.vhdx'
+          $script = Join-Path $env:RUNNER_TEMP 'diskpart.txt'
+          Set-Content -Path $script -Encoding ascii -Value @(
+            "create vdisk file=`"$vhd`" maximum=128 type=fixed",
+            "select vdisk file=`"$vhd`"",
+            'attach vdisk',
+            'convert mbr',
+            'create partition primary size=100'
+          )
+          diskpart /s $script
+          if ($LASTEXITCODE -ne 0) { throw "diskpart failed: $LASTEXITCODE" }
+          function CygPath([string]$p) { '/cygdrive/' + $p.Substring(0,1).ToLower() + ($p.Substring(2) -replace '\\', '/') }
+          $env:MKE2FS_CONFIG = CygPath (Resolve-Path native/bin/win-x64/tools/mke2fs.conf).Path
+          $image = Join-Path $env:RUNNER_TEMP 'disk-test.img'
+          $f = [IO.File]::Create($image); $f.SetLength(64MB); $f.Dispose()
+          & native/bin/win-x64/tools/mke2fs.exe -q -F -t ext4 -L cardtest (CygPath $image)
+          if ($LASTEXITCODE -ne 0) { throw "mke2fs failed: $LASTEXITCODE" }
+          $data = Join-Path $env:LOCALAPPDATA 'ExtDrive'
+          $p = Start-Process publish/standalone/ExtDrive.exe -ArgumentList @('--disk-test', $image) -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'The disk test did not finish' }
+          Get-Content (Join-Path $data 'disk-test.log') -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) {
+            Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue
+            throw "Disk test failed with exit code $($p.ExitCode)"
+          }
+
       - name: Install WiX and standard installer UI
         run: |
           dotnet tool install --global wix --version 5.0.2

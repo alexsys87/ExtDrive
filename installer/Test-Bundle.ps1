@@ -14,11 +14,38 @@ $setup = (Resolve-Path -LiteralPath $SetupPath).Path
 New-Item -ItemType Directory -Force -Path $LogDirectory | Out-Null
 $logs = (Resolve-Path -LiteralPath $LogDirectory).Path
 
+function Stage([string]$Text) { Write-Host ("{0:HH:mm:ss} {1}" -f (Get-Date), $Text) }
+
+# Waits for a process and prints new lines of its log file meanwhile, so that a hang shows where it happened.
+function Wait-WithLog([System.Diagnostics.Process]$Process, [string]$LogFile, [int]$TimeoutSeconds) {
+    $shown = 0
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while (-not $Process.WaitForExit(2000)) {
+        if (Test-Path $LogFile) {
+            $lines = @(Get-Content $LogFile -ErrorAction SilentlyContinue)
+            for (; $shown -lt $lines.Count; $shown++) { Write-Host "  | $($lines[$shown])" }
+        }
+        if ((Get-Date) -gt $deadline) {
+            Stage "timeout: killing $($Process.Id)"
+            Get-Process | Where-Object { $_.ProcessName -match 'ExtDrive|msiexec|setup' } | Format-Table Id, ProcessName, CPU, Responding -AutoSize | Out-Host
+            try { $Process.Kill($true) } catch { }
+            return $false
+        }
+    }
+    if (Test-Path $LogFile) {
+        $lines = @(Get-Content $LogFile -ErrorAction SilentlyContinue)
+        for (; $shown -lt $lines.Count; $shown++) { Write-Host "  | $($lines[$shown])" }
+    }
+    return $true
+}
+
 function Invoke-Setup([string[]]$Arguments, [string]$Log) {
+    Stage "setup $($Arguments -join ' ')"
     $p = Start-Process -FilePath $setup -ArgumentList ($Arguments + @('/log', (Join-Path $logs $Log))) -PassThru
     $null = $p.Handle  # keeps the exit code readable later
     # WaitForExit, not -Wait: -Wait also waits for every process the setup starts (services of WinFsp).
     if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "setup $($Arguments -join ' ') did not finish in 10 minutes" }
+    Stage "setup finished with $($p.ExitCode)"
     if ($p.ExitCode -notin 0, 3010) { throw "setup $($Arguments -join ' ') failed with exit code $($p.ExitCode)" }
 }
 
@@ -32,12 +59,16 @@ if (-not (Test-Path $exe)) { throw "ExtDrive is not installed: $exe" }
 
 $data = Join-Path $env:LOCALAPPDATA 'ExtDrive'
 foreach ($server in $MountTests) {
-    "Mount test: $server"
+    Stage "Mount test: $server"
+    $log = Join-Path $data 'mount-test.log'
+    Remove-Item $log -ErrorAction SilentlyContinue
     $p = Start-Process -FilePath $exe -ArgumentList @('--mount-test', $server) -PassThru
     $null = $p.Handle
-    if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "The mount test of $server did not finish" }
-    $log = Join-Path $data 'mount-test.log'
-    Get-Content $log -ErrorAction SilentlyContinue
+    if (-not (Wait-WithLog $p $log 300)) {
+        Copy-Item $log (Join-Path $logs 'mount-test-timeout.log') -ErrorAction SilentlyContinue
+        throw "The mount test of $server did not finish in 5 minutes"
+    }
+    Stage "mount test exited with $($p.ExitCode)"
     Copy-Item $log (Join-Path $logs ("mount-test-" + ($server -replace '[^\w]+', '_') + ".log")) -ErrorAction SilentlyContinue
     if ($p.ExitCode -ne 0) {
         Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue

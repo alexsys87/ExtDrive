@@ -25,8 +25,9 @@ public static class DiskTest
 
     public static async Task<int> RunAsync(string image)
     {
-        var log = new List<string>();
-        void Step(string text) => log.Add($"{DateTime.Now:HH:mm:ss.fff} {text}");
+        Directory.CreateDirectory(SettingsService.DataFolder);
+        File.WriteAllText(LogPath, string.Empty);
+        static void Step(string text) => File.AppendAllText(LogPath, $"{DateTime.Now:HH:mm:ss.fff} {text}{Environment.NewLine}");
         try
         {
             var disks = WindowsDisks.Enumerate();
@@ -130,11 +131,6 @@ public static class DiskTest
         {
             Step("FAILED: " + ex);
             return 1;
-        }
-        finally
-        {
-            Directory.CreateDirectory(SettingsService.DataFolder);
-            await File.WriteAllLinesAsync(LogPath, log);
         }
     }
 

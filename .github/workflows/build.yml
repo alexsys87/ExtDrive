@@ -62,6 +62,7 @@ jobs:
     name: WPF .NET ${{ matrix.dotnet }} / Windows x64 / setup
     needs: native-windows
     runs-on: windows-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -155,10 +156,22 @@ jobs:
           & native/bin/win-x64/tools/mke2fs.exe -q -F -t ext4 -L cardtest (CygPath $image)
           if ($LASTEXITCODE -ne 0) { throw "mke2fs failed: $LASTEXITCODE" }
           $data = Join-Path $env:LOCALAPPDATA 'ExtDrive'
+          $log = Join-Path $data 'disk-test.log'
+          Remove-Item $log -ErrorAction SilentlyContinue
           $p = Start-Process publish/standalone/ExtDrive.exe -ArgumentList @('--disk-test', $image) -PassThru
           $null = $p.Handle
-          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'The disk test did not finish' }
-          Get-Content (Join-Path $data 'disk-test.log') -ErrorAction SilentlyContinue
+          $shown = 0
+          $deadline = (Get-Date).AddMinutes(5)
+          while (-not $p.WaitForExit(2000)) {
+            $lines = @(Get-Content $log -ErrorAction SilentlyContinue)
+            for (; $shown -lt $lines.Count; $shown++) { "  | $($lines[$shown])" }
+            if ((Get-Date) -gt $deadline) { $p.Kill($true); throw 'The disk test did not finish' }
+          }
+          $lines = @(Get-Content $log -ErrorAction SilentlyContinue)
+          for (; $shown -lt $lines.Count; $shown++) { "  | $($lines[$shown])" }
+          # Detach the VHD so that nothing of it stays for the next steps.
+          Set-Content -Path $script -Encoding ascii -Value @("select vdisk file=`"$vhd`"", 'detach vdisk')
+          diskpart /s $script | Out-Null
           if ($p.ExitCode -ne 0) {
             Get-Content (Join-Path $data 'error.log') -ErrorAction SilentlyContinue
             throw "Disk test failed with exit code $($p.ExitCode)"

@@ -19,6 +19,12 @@ public sealed class WinFspMounter
     /// <summary>Program path for the drive icon in Explorer (null: WinFsp's default icon).</summary>
     public string? DriveIconPath { get; set; }
 
+    /// <summary>
+    /// Null (default): a global Mount Manager drive (\\.\X:) when possible, else a drive of this logon session.
+    /// True / false: only one of the two.
+    /// </summary>
+    public bool? UseMountManager { get; set; }
+
     /// <summary>Errors of file operations on mounted drives (for the program log).</summary>
     public event EventHandler<Exception>? OperationFailed;
 
@@ -63,7 +69,13 @@ public sealed class WinFspMounter
         int status = -1;
         FileSystemHost? host = null;
         // Global Mount Manager drive first (needs administrator rights), then a drive of this logon session.
-        foreach (var mountPoint in new[] { $@"\\.\{letter}", letter })
+        string[] mountPoints = UseMountManager switch
+        {
+            true => [$@"\\.\{letter}"],
+            false => [letter],
+            null => [$@"\\.\{letter}", letter],
+        };
+        foreach (var mountPoint in mountPoints)
         {
             host = new FileSystemHost(adapter) { FileSystemName = "ExtDrive" };
             status = host.Mount(mountPoint, null, false, 0);

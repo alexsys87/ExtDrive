@@ -67,6 +67,7 @@
   <data name="Journal_Message" xml:space="preserve"><value>Устройство было извлечено без отключения: в журнале есть изменения, не записанные на место. Перед записью рекомендуется применить журнал (как это делает Linux).</value></data>
   <data name="Journal_Replay" xml:space="preserve"><value>Применить журнал</value></data>
   <data name="Journal_ReadOnly" xml:space="preserve"><value>Открыть только для чтения</value></data>
+  <data name="Journal_ReplayedInMemory" xml:space="preserve"><value>В этой файловой системе есть возможности, которые ExtDrive может только читать ({0}), поэтому журнал применён в памяти: файлы показаны такими, какими они станут после восстановления, но сама карта не изменена. Чтобы записать восстановление на карту, воспользуйтесь страницей «Проверка».</value></data>
   <data name="Journal_Replayed" xml:space="preserve"><value>Журнал применён: файловая система снова согласована. Полная проверка на странице «Проверка» всё же не помешает.</value></data>
   <data name="Volume_ReadOnly" xml:space="preserve"><value>только чтение</value></data>
   <data name="Volume_ReadWrite" xml:space="preserve"><value>чтение и запись</value></data>

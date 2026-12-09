@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using ExtDrive.Core.Volumes;
@@ -45,6 +46,8 @@ public sealed record FsckResult(int ExitCode, string Output)
 /// </summary>
 public static partial class E2fsck
 {
+    private static readonly string[] SystemDirectories = ["/sbin", "/usr/sbin", "/usr/local/sbin"];
+
     [GeneratedRegex(@"^(\d+) (\d+) (\d+) \S+$")]
     private static partial Regex ProgressLine();
 
@@ -57,7 +60,7 @@ public static partial class E2fsck
             return File.Exists(path) ? path : null;
         }
 
-        foreach (var dir in new[] { "/sbin", "/usr/sbin", "/usr/local/sbin" }
+        foreach (var dir in SystemDirectories
                      .Concat((Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries)))
         {
             var path = Path.Combine(dir, "e2fsck");
@@ -73,10 +76,7 @@ public static partial class E2fsck
     /// <summary>Cygwin device name of a Windows disk: 0 → /dev/sda, 25 → /dev/sdz, 26 → /dev/sdaa.</summary>
     public static string CygwinDisk(int number)
     {
-        if (number < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(number));
-        }
+        ArgumentOutOfRangeException.ThrowIfNegative(number);
 
         string letters = number < 26
             ? ((char)('a' + number)).ToString()
@@ -135,8 +135,8 @@ public static partial class E2fsck
         FsckMode mode,
         IProgress<FsckProgress>? progress = null,
         Action<string>? output = null,
-        CancellationToken cancellationToken = default,
-        string? executable = null)
+        string? executable = null,
+        CancellationToken cancellationToken = default)
     {
         executable ??= FindExecutable() ?? throw new FileNotFoundException("e2fsck was not found.");
         bool windows = OperatingSystem.IsWindows();
@@ -174,7 +174,10 @@ public static partial class E2fsck
             var m = ProgressLine().Match(line);
             if (m.Success)
             {
-                progress?.Report(new FsckProgress(int.Parse(m.Groups[1].Value), long.Parse(m.Groups[2].Value), long.Parse(m.Groups[3].Value)));
+                progress?.Report(new FsckProgress(
+                    int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture),
+                    long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture),
+                    long.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture)));
                 return;
             }
 

@@ -260,7 +260,7 @@ public sealed class DialogService
         return new PermissionsResult(parsedMode.Value, u, g, recursive.IsChecked == true);
     }
 
-    private static FrameworkElement Labeled(string label, FrameworkElement control)
+    private static StackPanel Labeled(string label, FrameworkElement control)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         row.Children.Add(new TextBlock { Text = label, Width = 180, VerticalAlignment = VerticalAlignment.Center });

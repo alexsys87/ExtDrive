@@ -275,7 +275,7 @@ public sealed class OpenedVolume : IDisposable
     }
 
     [SupportedOSPlatform("windows")]
-    private static IBlockDevice OpenDisk(VolumeSource source, bool writable, out IDisposable? volumeLock)
+    private static WindowsDiskDevice OpenDisk(VolumeSource source, bool writable, out IDisposable? volumeLock)
     {
         volumeLock = null;
         var disk = WindowsDisks.Enumerate().FirstOrDefault(d => d.Number == source.DiskNumber)

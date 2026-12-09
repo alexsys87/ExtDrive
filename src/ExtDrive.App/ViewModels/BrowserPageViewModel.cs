@@ -222,7 +222,7 @@ public sealed partial class BrowserPageViewModel : LocalizedViewModel
     [RelayCommand(CanExecute = nameof(HasSingleSelection))]
     private async Task OpenAsync(BrowserItem? item)
     {
-        item ??= Selection.FirstOrDefault();
+        item ??= Selection.Count > 0 ? Selection[0] : null;
         if (item is null || Volume is not { } volume)
         {
             return;
@@ -420,7 +420,7 @@ public sealed partial class BrowserPageViewModel : LocalizedViewModel
     [RelayCommand(CanExecute = nameof(CanRename))]
     private async Task RenameAsync()
     {
-        if (Volume is not { } volume || Selection.FirstOrDefault() is not { } item)
+        if (Volume is not { } volume || Selection.Count == 0 || Selection[0] is not { } item)
         {
             return;
         }

@@ -525,7 +525,7 @@ public sealed class SquashFsFileSystem : IFileSystem
         return inode;
     }
 
-    private FsEntry ToEntry(string path, Inode inode)
+    private static FsEntry ToEntry(string path, Inode inode)
     {
         var mtime = DateTime.UnixEpoch.AddSeconds(inode.MTime);
         return new FsEntry
@@ -633,7 +633,7 @@ public sealed class SquashFsFileSystem : IFileSystem
 
     public void DeleteDirectory(string path, bool recursive) => throw ReadOnlyError();
 
-    public void Rename(string from, string to) => throw ReadOnlyError();
+    public void Rename(string source, string destination) => throw ReadOnlyError();
 
     public void CreateSymlink(string path, string target) => throw ReadOnlyError();
 
@@ -752,10 +752,7 @@ public sealed class SquashFsFileSystem : IFileSystem
 
         public int Read(long offset, Span<byte> buffer)
         {
-            if (offset < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(offset));
-            }
+            ArgumentOutOfRangeException.ThrowIfNegative(offset);
 
             lock (_fs._gate)
             {

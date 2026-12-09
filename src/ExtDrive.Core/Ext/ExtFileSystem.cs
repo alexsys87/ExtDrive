@@ -518,16 +518,16 @@ public sealed class ExtFileSystem : IFileSystem
         }
     }
 
-    public void Rename(string from, string to)
+    public void Rename(string source, string destination)
     {
-        from = FsPath.Normalize(from);
-        to = FsPath.Normalize(to);
-        if (from == FsPath.Root || to == FsPath.Root)
+        source = FsPath.Normalize(source);
+        destination = FsPath.Normalize(destination);
+        if (source == FsPath.Root || destination == FsPath.Root)
         {
             throw new FsException(FsError.InvalidName, "The root directory cannot be renamed.");
         }
 
-        if (from == to)
+        if (source == destination)
         {
             return;
         }
@@ -536,25 +536,25 @@ public sealed class ExtFileSystem : IFileSystem
         {
             ThrowIfClosed();
             ThrowIfReadOnly();
-            Check(xd_stat_path(_volume, from, out var st), "stat", from);
-            if (FsMode.TypeOf((uint)st.Mode) == FsEntryType.Directory && FsPath.IsSameOrInside(to, from))
+            Check(xd_stat_path(_volume, source, out var st), "stat", source);
+            if (FsMode.TypeOf((uint)st.Mode) == FsEntryType.Directory && FsPath.IsSameOrInside(destination, source))
             {
-                throw new FsException(FsError.InvalidName, $"{from} cannot be moved into itself.");
+                throw new FsException(FsError.InvalidName, $"{source} cannot be moved into itself.");
             }
 
-            if (xd_lstat_exists(_volume, to) != 0)
+            if (xd_lstat_exists(_volume, destination) != 0)
             {
-                throw new FsException(FsError.AlreadyExists, $"{to}: already exists");
+                throw new FsException(FsError.AlreadyExists, $"{destination}: already exists");
             }
 
-            RequireParentDirectory(to);
-            Check(xd_rename(_volume, from, to), "rename", from);
+            RequireParentDirectory(destination);
+            Check(xd_rename(_volume, source, destination), "rename", source);
             long now = Now();
-            _ = xd_set_times(_volume, to, -1, -1, now);
-            TouchParent(from);
-            if (FsPath.GetParent(from) != FsPath.GetParent(to))
+            _ = xd_set_times(_volume, destination, -1, -1, now);
+            TouchParent(source);
+            if (FsPath.GetParent(source) != FsPath.GetParent(destination))
             {
-                TouchParent(to);
+                TouchParent(destination);
             }
         }
     }
@@ -715,10 +715,7 @@ public sealed class ExtFileSystem : IFileSystem
 
         public unsafe int Read(long offset, Span<byte> buffer)
         {
-            if (offset < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(offset));
-            }
+            ArgumentOutOfRangeException.ThrowIfNegative(offset);
 
             int total = 0;
             lock (Gate)
@@ -750,10 +747,7 @@ public sealed class ExtFileSystem : IFileSystem
                 throw new FsException(FsError.AccessDenied, $"{Path}: opened for reading");
             }
 
-            if (offset < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(offset));
-            }
+            ArgumentOutOfRangeException.ThrowIfNegative(offset);
 
             lock (Gate)
             {

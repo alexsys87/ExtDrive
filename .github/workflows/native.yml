@@ -20,10 +20,10 @@ jobs:
 
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
-          install: mingw-w64-x86_64-gcc
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc
 
-      - name: Build extdrive_native.dll (MinGW)
+      - name: Build extdrive_native.dll (MinGW-w64 UCRT)
         shell: msys2 {0}
         run: native/build.sh native/bin/win-x64 windows
 

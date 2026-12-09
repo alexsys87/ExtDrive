@@ -220,8 +220,8 @@ public interface IFileSystem : IDisposable
     /// <summary>Removes a directory; with <paramref name="recursive"/> false it must be empty.</summary>
     void DeleteDirectory(string path, bool recursive);
 
-    /// <summary>Renames or moves; fails if <paramref name="to"/> exists.</summary>
-    void Rename(string from, string to);
+    /// <summary>Renames or moves; fails if <paramref name="destination"/> exists.</summary>
+    void Rename(string source, string destination);
 
     void CreateSymlink(string path, string target);
 

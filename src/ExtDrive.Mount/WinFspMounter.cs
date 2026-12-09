@@ -49,7 +49,8 @@ public sealed class WinFspMounter
     {
         label = string.IsNullOrWhiteSpace(label) ? fs.Kind.ToString() : label;
         label = label.Length <= 32 ? label : label[..32];
-        string letter = NormalizeLetter(driveLetter) ?? FreeLetters().LastOrDefault()
+        var free = FreeLetters();
+        string letter = NormalizeLetter(driveLetter) ?? (free.Count > 0 ? free[^1] : null)
             ?? throw new InvalidOperationException("There is no free drive letter.");
         if (IsLetterBusy(letter))
         {

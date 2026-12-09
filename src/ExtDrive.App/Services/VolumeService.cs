@@ -383,7 +383,7 @@ public sealed partial class VolumeService : ObservableObject, IDisposable
             await CloseAsync(open, silent: true);
         }
 
-        IDisposable? volumeLock = null;
+        VolumeLock? volumeLock = null;
         try
         {
             if (!partition.Source.IsImage && OperatingSystem.IsWindows() && mode != FsckMode.CheckOnly)
@@ -399,7 +399,7 @@ public sealed partial class VolumeService : ObservableObject, IDisposable
                 volumeLock = lck;
             }
 
-            return await Task.Run(() => E2fsck.RunAsync(partition.Source, mode, progress, output, cancellationToken), cancellationToken);
+            return await Task.Run(() => E2fsck.RunAsync(partition.Source, mode, progress, output, cancellationToken: cancellationToken), cancellationToken);
         }
         finally
         {

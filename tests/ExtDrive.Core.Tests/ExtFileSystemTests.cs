@@ -9,6 +9,8 @@ namespace ExtDrive.Core.Tests;
 
 public sealed class ExtFileSystemTests
 {
+    private static readonly string[] ExpectedNames = ["big.bin", "sub"];
+
     private static ExtFileSystem OpenImage(string image, bool readOnly = false) =>
         ExtFileSystem.Open(new FileBlockDevice(image, writable: !readOnly), new ExtOpenOptions { ReadOnly = readOnly, OwnsDevice = true });
 
@@ -82,7 +84,7 @@ public sealed class ExtFileSystemTests
             Assert.Equal(small, ReadAll(fs, "/dir/sub/Имя файла.txt"));
 
             var names = fs.List("/dir").Select(e => e.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
-            Assert.Equal(new[] { "big.bin", "sub" }, names);
+            Assert.Equal(ExpectedNames, names);
             var entry = fs.Stat("/dir/big.bin");
             Assert.Equal(big.Length, entry.Size);
             Assert.Equal(FsEntryType.File, entry.Type);
@@ -243,7 +245,7 @@ public sealed class ExtFileSystemTests
     }
 
     [Fact]
-    public void Partitioned_image_is_scanned_and_opened_at_its_offset()
+    public async Task Partitioned_image_is_scanned_and_opened_at_its_offset()
     {
         if (!Tools.NativeAvailable())
         {
@@ -295,7 +297,7 @@ public sealed class ExtFileSystemTests
         var e2fsck = Tools.Find("e2fsck");
         if (e2fsck is not null)
         {
-            var result = E2fsck.RunAsync(part.Source, FsckMode.CheckOnly, executable: e2fsck).GetAwaiter().GetResult();
+            var result = await E2fsck.RunAsync(part.Source, FsckMode.CheckOnly, executable: e2fsck);
             Assert.True(result.IsClean, $"exit {result.ExitCode}:\n{result.Output}");
         }
     }

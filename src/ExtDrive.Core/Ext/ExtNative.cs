@@ -8,7 +8,7 @@ namespace ExtDrive.Core.Ext;
 /// extdrive_native.dll on Windows and libextdrive_native.so on Linux (tests).
 /// lwext4 keeps global state and is not thread safe: every call is made under <see cref="Gate"/>.
 /// </summary>
-internal static unsafe class ExtNative
+internal static unsafe partial class ExtNative
 {
     public const string Library = "extdrive_native";
     public const int AbiVersion = 1;
@@ -58,95 +58,125 @@ internal static unsafe class ExtNative
         public ulong Flags;
     }
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_abi_version();
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_abi_version();
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_mount(ulong size, uint sectorSize, IntPtr read, IntPtr write, IntPtr flush, IntPtr ctx, int readOnly, out IntPtr volume);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_mount(ulong size, uint sectorSize, IntPtr read, IntPtr write, IntPtr flush, IntPtr ctx, int readOnly, out IntPtr volume);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_umount(IntPtr volume);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_umount(IntPtr volume);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_needs_recovery(IntPtr volume);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_needs_recovery(IntPtr volume);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_recover(IntPtr volume);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_recover(IntPtr volume);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_journal_start(IntPtr volume);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_journal_start(IntPtr volume);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_flush(IntPtr volume);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_flush(IntPtr volume);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_info(IntPtr volume, out XdFsInfo info);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_info(IntPtr volume, out XdFsInfo info);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_stat_path(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, out XdStat stat);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_stat_path(IntPtr volume, string path, out XdStat stat);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_lstat_exists(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_lstat_exists(IntPtr volume, string path);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_dir_open(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, out IntPtr dir);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_dir_open(IntPtr volume, string path, out IntPtr dir);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_dir_next(IntPtr dir, byte* name, uint nameCapacity, out uint ino, out uint type);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_dir_next(IntPtr dir, byte* name, uint nameCapacity, out uint ino, out uint type);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern void xd_dir_close(IntPtr dir);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial void xd_dir_close(IntPtr dir);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_open(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags, out IntPtr file);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_open(IntPtr volume, string path, int flags, out IntPtr file);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_pread(IntPtr file, ulong offset, byte* buffer, uint length, out uint done);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_pread(IntPtr file, ulong offset, byte* buffer, uint length, out uint done);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_pwrite(IntPtr file, ulong offset, byte* buffer, uint length, out uint done);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_pwrite(IntPtr file, ulong offset, byte* buffer, uint length, out uint done);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_fsize(IntPtr file, out ulong size);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_fsize(IntPtr file, out ulong size);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_ftruncate(IntPtr file, ulong size);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_ftruncate(IntPtr file, ulong size);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_close(IntPtr file);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_close(IntPtr file);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_mkdir(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_mkdir(IntPtr volume, string path);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_rmdir_recursive(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_rmdir_recursive(IntPtr volume, string path);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_unlink(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_unlink(IntPtr volume, string path);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_rename(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string from, [MarshalAs(UnmanagedType.LPUTF8Str)] string to);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_rename(IntPtr volume, string from, string to);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_link(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string existing, [MarshalAs(UnmanagedType.LPUTF8Str)] string linkPath);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_link(IntPtr volume, string existing, string linkPath);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_symlink(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string target, [MarshalAs(UnmanagedType.LPUTF8Str)] string path);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_symlink(IntPtr volume, string target, string path);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_readlink(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, byte* buffer, uint capacity, out uint length);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_readlink(IntPtr volume, string path, byte* buffer, uint capacity, out uint length);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_mknod(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, uint type, uint dev);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_mknod(IntPtr volume, string path, uint type, uint dev);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_chmod(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, uint mode);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_chmod(IntPtr volume, string path, uint mode);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_chown(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, uint uid, uint gid);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_chown(IntPtr volume, string path, uint uid, uint gid);
 
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    public static extern int xd_set_times(IntPtr volume, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, long atime, long mtime, long ctime);
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial int xd_set_times(IntPtr volume, string path, long atime, long mtime, long ctime);
 
     /// <summary>The device behind a mounted volume, passed to the callbacks through a GCHandle.</summary>
     public sealed class DeviceContext(IO.IBlockDevice device)

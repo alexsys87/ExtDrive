@@ -117,7 +117,7 @@ public sealed class SquashFsTests
         }
     }
 
-    private static byte[] Read(IFileSystem fs, string path)
+    private static byte[] Read(SquashFsFileSystem fs, string path)
     {
         using var h = fs.Open(path, FileOpenMode.Read);
         var data = new byte[h.Length];

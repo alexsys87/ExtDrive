@@ -10,6 +10,8 @@ namespace ExtDrive.Core.Tests;
 
 public sealed class PartitionTableTests
 {
+    private static readonly int[] ExpectedNumbers = [1, 2, 5, 6];
+
     private static void MbrEntry(byte[] sector, int index, byte type, uint start, uint count)
     {
         int e = 446 + (index * 16);
@@ -40,7 +42,7 @@ public sealed class PartitionTableTests
 
         var parts = PartitionTable.Read(new MemoryBlockDevice(disk, false), out var scheme);
         Assert.Equal(PartitionScheme.Mbr, scheme);
-        Assert.Equal(new[] { 1, 2, 5, 6 }, parts.Select(p => p.Number));
+        Assert.Equal(ExpectedNumbers, parts.Select(p => p.Number));
         Assert.Equal(2048L * 512, parts[0].Offset);
         Assert.Equal("FAT32", parts[0].TypeName);
         Assert.Equal("Linux", parts[1].TypeName);
@@ -119,6 +121,9 @@ public sealed class PartitionTableTests
 
 public sealed class MiscTests
 {
+    private static readonly string[] CheckArguments = ["-f", "-n", "-C", "2", "/dev/sdc?offset=4194304"];
+    private static readonly string[] JournalArguments = ["-y", "-E", "journal_only", "-C", "2", "/dev/sdc?offset=4194304"];
+
     [Theory]
     [InlineData("", "/")]
     [InlineData("/", "/")]
@@ -167,8 +172,8 @@ public sealed class MiscTests
     public void E2fsck_arguments()
     {
         var disk = new VolumeSource { DiskNumber = 2, Offset = 4194304 };
-        Assert.Equal(new[] { "-f", "-n", "-C", "2", "/dev/sdc?offset=4194304" }, E2fsck.Arguments(disk, FsckMode.CheckOnly, windows: true));
-        Assert.Equal(new[] { "-y", "-E", "journal_only", "-C", "2", "/dev/sdc?offset=4194304" }, E2fsck.Arguments(disk, FsckMode.ReplayJournal, windows: true));
+        Assert.Equal(CheckArguments, E2fsck.Arguments(disk, FsckMode.CheckOnly, windows: true));
+        Assert.Equal(JournalArguments, E2fsck.Arguments(disk, FsckMode.ReplayJournal, windows: true));
         Assert.Equal("/dev/sdc", E2fsck.DeviceArgument(disk with { Offset = 0 }, windows: true));
         if (OperatingSystem.IsWindows())
         {

@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace ExtDrive.Core.Windows;
@@ -97,7 +96,7 @@ internal static unsafe class Win32
     public static extern int CM_Get_Parent(out uint parent, uint devInst, uint flags);
 
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
-    public static extern int CM_Request_Device_EjectW(uint devInst, out int vetoType, StringBuilder? vetoName, int nameLength, uint flags);
+    public static extern int CM_Request_Device_EjectW(uint devInst, out int vetoType, char* vetoName, int nameLength, uint flags);
 
     public static SafeFileHandle Open(string path, uint access)
     {

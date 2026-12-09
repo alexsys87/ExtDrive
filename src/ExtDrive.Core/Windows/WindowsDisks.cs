@@ -302,8 +302,9 @@ public static class WindowsDisks
             return "The disk device was not found.";
         }
 
-        var veto = new StringBuilder(260);
-        int r = CM_Request_Device_EjectW(devInst.Value, out int vetoType, veto, veto.Capacity, 0);
+        const int vetoLength = 260;
+        char* veto = stackalloc char[vetoLength];
+        int r = CM_Request_Device_EjectW(devInst.Value, out int vetoType, veto, vetoLength, 0);
         if (r == 0 && vetoType == 0)
         {
             return null;
@@ -311,8 +312,8 @@ public static class WindowsDisks
 
         if (CM_Get_Parent(out uint parent, devInst.Value, 0) == 0)
         {
-            veto.Clear();
-            r = CM_Request_Device_EjectW(parent, out vetoType, veto, veto.Capacity, 0);
+            veto[0] = '\0';
+            r = CM_Request_Device_EjectW(parent, out vetoType, veto, vetoLength, 0);
             if (r == 0 && vetoType == 0)
             {
                 return null;
@@ -328,7 +329,8 @@ public static class WindowsDisks
             }
         }
 
-        return veto.Length > 0 ? $"Windows refused: {veto} (veto {vetoType})" : $"Windows refused (CONFIGRET {r}, veto {vetoType}).";
+        string vetoName = Utf16Z(veto, vetoLength);
+        return vetoName.Length > 0 ? $"Windows refused: {vetoName} (veto {vetoType})" : $"Windows refused (CONFIGRET {r}, veto {vetoType}).";
     }
 
     private static unsafe uint? FindDiskDevInst(int diskNumber)

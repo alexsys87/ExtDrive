@@ -54,6 +54,8 @@
             <ui:Button Margin="0,0,6,4" Command="{Binding RenameCommand}" Icon="{ui:SymbolIcon Rename24}" ToolTip="{loc:Tr Browser_Rename}" />
             <ui:Button Margin="0,0,6,4" Command="{Binding DeleteCommand}" Icon="{ui:SymbolIcon Delete24}" ToolTip="{loc:Tr Delete}" />
             <ui:Button Margin="0,0,6,4" Command="{Binding PropertiesCommand}" Icon="{ui:SymbolIcon LockClosed24}" ToolTip="{loc:Tr Browser_Properties}" />
+            <ui:Button Margin="12,0,6,4" Command="{Binding StartEditCommand}" Content="{loc:Tr SquashEdit_Start}" Icon="{ui:SymbolIcon Edit24}"
+                       ToolTip="{loc:Tr SquashEdit_StartTip}" Visibility="{Binding CanStartEdit, Converter={StaticResource BoolToVisibility}}" />
             <ui:Button Margin="12,0,6,4" Command="{Binding MountCommand}" Content="{loc:Tr Disks_Mount}" Icon="{ui:SymbolIcon Storage24}" />
             <ui:Button Margin="0,0,6,4" Command="{Binding UnmountCommand}" Content="{loc:Tr Browser_Unmount}" Icon="{ui:SymbolIcon PlugDisconnected24}" />
             <ui:Button Margin="0,0,6,4" Command="{Binding CloseVolumeCommand}" Content="{loc:Tr Disks_Close}" Icon="{ui:SymbolIcon Dismiss24}" />
@@ -61,6 +63,25 @@
 
         <StackPanel Grid.Row="3">
             <TextBlock Margin="0,0,0,6" Style="{StaticResource SecondaryText}" Text="{Binding VolumeInfoText}" TextTrimming="CharacterEllipsis" />
+            <ui:Card Margin="0,0,0,8" Padding="12" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center" FontSize="22" Symbol="Edit24" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" Text="{loc:Tr SquashEdit_Title}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding EditInfoText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:Button Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" Appearance="Primary" Command="{Binding ApplyEditCommand}"
+                               Content="{loc:Tr SquashEdit_ApplyButton}" Icon="{ui:SymbolIcon Save24}" />
+                    <ui:Button Grid.Column="3" Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding DiscardEditCommand}"
+                               Content="{loc:Tr SquashEdit_DiscardButton}" Icon="{ui:SymbolIcon ArrowUndo24}" />
+                </Grid>
+            </ui:Card>
             <ui:InfoBar Title="{loc:Tr Journal_Title}" IsClosable="False" IsOpen="{Binding JournalPending, Mode=OneWay}"
                         Message="{loc:Tr Browser_JournalPending}" Severity="Warning" />
         </StackPanel>

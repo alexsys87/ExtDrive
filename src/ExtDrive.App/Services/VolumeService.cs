@@ -8,6 +8,7 @@ using ExtDrive.App.ViewModels;
 using ExtDrive.Core.Ext;
 using ExtDrive.Core.FileSystems;
 using ExtDrive.Core.Fsck;
+using ExtDrive.Core.SquashFs;
 using ExtDrive.Core.Volumes;
 using ExtDrive.Core.Windows;
 using ExtDrive.Mount;
@@ -280,12 +281,19 @@ public sealed partial class VolumeService : ObservableObject, IDisposable
             return;
         }
 
+        if (volume.HasChanges && !silent && !await _dialogs.ConfirmAsync(
+                Loc.Get("SquashEdit_CloseTitle"), Loc.Get("SquashEdit_CloseMessage"), Loc.Get("SquashEdit_DiscardButton"), destructive: true))
+        {
+            return;
+        }
+
         if (volume.Mount is { } mount)
         {
             await Task.Run(mount.Dispose);
             volume.Mount = null;
         }
 
+        EndEdit(volume);
         try
         {
             await Task.Run(volume.Volume.Dispose);
@@ -311,6 +319,162 @@ public sealed partial class VolumeService : ObservableObject, IDisposable
     }
 
     public void RequestCheck(PartitionItem partition) => CheckRequested?.Invoke(this, partition);
+
+    // ------------------------------------------------------------------ SquashFS editing
+
+    /// <summary>Folder for the copies of SquashFS images taken before they are rewritten.</summary>
+    public static string BackupFolder => Path.Combine(SettingsService.DataFolder, "Backups");
+
+    /// <summary>
+    /// Starts editing a SquashFS image: changes are kept on the PC until <see cref="ApplySquashEditAsync"/>.
+    /// A mounted drive is remounted so that it shows the editable view.
+    /// </summary>
+    public async Task<bool> StartSquashEditAsync(OpenVolume volume)
+    {
+        if (!volume.CanEdit || volume.Volume.FileSystem is not SquashFsFileSystem lower)
+        {
+            return false;
+        }
+
+        SquashFsTarget target;
+        try
+        {
+            target = await Task.Run(() => SquashFsApply.Analyze(volume.Source, lower.BytesUsed));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            await _dialogs.AlertAsync(Loc.Get("Error_Title"), ex.Message);
+            return false;
+        }
+
+        lower.Settings.ForWriting(out var warning);
+        if (warning is not null && !await _dialogs.ConfirmAsync(Loc.Get("SquashEdit_Title"), Loc.Get("SquashEdit_LzmaWarning"), Loc.Get("SquashEdit_Start")))
+        {
+            return false;
+        }
+
+        string? letter = volume.DriveLetter;
+        await UnmountAsync(volume);
+        var editor = new SquashFsEditor(lower, target.MaxLength)
+        {
+            DefaultUid = _settings.Settings.DefaultUid,
+            DefaultGid = _settings.Settings.DefaultGid,
+        };
+        editor.Changed += (_, _) => volume.NotifyEdited();
+        volume.EditTarget = target;
+        volume.Editor = editor;
+        if (letter is not null)
+        {
+            await MountAsync(volume, letter);
+        }
+
+        return true;
+    }
+
+    /// <summary>Forgets the staged changes and leaves the edit mode.</summary>
+    public async Task<bool> DiscardSquashEditAsync(OpenVolume volume)
+    {
+        if (!volume.IsEditing)
+        {
+            return false;
+        }
+
+        if (volume.HasChanges && !await _dialogs.ConfirmAsync(
+                Loc.Get("SquashEdit_DiscardTitle"), Loc.Get("SquashEdit_DiscardMessage"), Loc.Get("SquashEdit_DiscardButton"), destructive: true))
+        {
+            return false;
+        }
+
+        string? letter = volume.DriveLetter;
+        await UnmountAsync(volume);
+        EndEdit(volume);
+        if (letter is not null)
+        {
+            await MountAsync(volume, letter);
+        }
+
+        return true;
+    }
+
+    private static void EndEdit(OpenVolume volume)
+    {
+        if (volume.Editor is { } editor)
+        {
+            volume.Editor = null;
+            volume.EditTarget = null;
+            editor.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds the image with the staged changes, checks it, backs up the old one and writes it (growing the partition
+    /// into free space if needed). The volume is then closed and opened again. Returns the reopened volume.
+    /// </summary>
+    public async Task<OpenVolume?> ApplySquashEditAsync(OpenVolume volume, IProgress<SquashFsApplyProgress>? progress, CancellationToken cancellationToken)
+    {
+        if (volume.Editor is not { } editor || !editor.IsModified)
+        {
+            return null;
+        }
+
+        var lower = editor.Lower;
+        var settings = lower.Settings;
+        string message = Loc.Format("SquashEdit_ApplyMessage", lower.Compression, Formatting.Size(settings.BlockSize), BackupFolder);
+        if (!await _dialogs.ConfirmAsync(Loc.Get("SquashEdit_ApplyTitle"), message, Loc.Get("SquashEdit_ApplyButton")))
+        {
+            return null;
+        }
+
+        await UnmountAsync(volume);
+        SquashFsApplyResult result;
+        try
+        {
+            var options = new SquashFsApplyOptions { BackupDirectory = BackupFolder };
+            result = await Task.Run(() => SquashFsApply.Apply(editor, volume.Source, options, progress, cancellationToken), cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch (SquashFsApplyException ex)
+        {
+            await _dialogs.AlertAsync(Loc.Get("SquashEdit_WriteFailedTitle"), Loc.Format("SquashEdit_WriteFailed", ex.InnerException?.Message ?? ex.Message, ex.BackupPath));
+            return null;
+        }
+        catch (FsException ex) when (ex.Error == FsError.NoSpace)
+        {
+            await _dialogs.AlertAsync(Loc.Get("SquashEdit_NoSpaceTitle"), ex.Message);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or PlatformNotSupportedException)
+        {
+            await _dialogs.AlertAsync(Loc.Get("Error_Title"), ex.Message);
+            return null;
+        }
+
+        // The image on the device changed: close everything that reads the old one and open it again.
+        var source = volume.Source;
+        EndEdit(volume);
+        await CloseAsync(volume, silent: true);
+        await RescanAsync();
+
+        var lines = new List<string> { Loc.Format("SquashEdit_Done", Formatting.Size(result.OldBytesUsed), Formatting.Size(result.NewBytesUsed)) };
+        if (result.PartitionNewLength is { } grown)
+        {
+            lines.Add(Loc.Format("SquashEdit_PartitionGrown", Formatting.Size(result.PartitionOldLength ?? 0), Formatting.Size(grown)));
+        }
+
+        if (result.BackupPath is { } backup)
+        {
+            lines.Add(Loc.Format("SquashEdit_Backup", backup));
+        }
+
+        lines.AddRange(result.Warnings);
+        await _dialogs.AlertAsync(Loc.Get("SquashEdit_ApplyTitle"), string.Join(Environment.NewLine + Environment.NewLine, lines));
+
+        var partition = Devices.SelectMany(d => d.Partitions).FirstOrDefault(p => p.Source.Key == source.Key);
+        return partition is null ? null : await OpenAsync(partition, readOnly: true);
+    }
 
     // ------------------------------------------------------------------ mounting
 
@@ -448,6 +612,7 @@ public sealed partial class VolumeService : ObservableObject, IDisposable
             try
             {
                 volume.Mount?.Dispose();
+                volume.Editor?.Dispose();
                 volume.Volume.Dispose();
             }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)

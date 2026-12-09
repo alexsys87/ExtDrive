@@ -63,7 +63,9 @@ public sealed partial class BrowserPageViewModel : LocalizedViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasVolume), nameof(CanWrite), nameof(VolumeInfoText))]
     [NotifyCanExecuteChangedFor(nameof(UpCommand), nameof(RefreshCommand), nameof(NewFolderCommand), nameof(ImportFilesCommand),
-        nameof(ImportFolderCommand), nameof(PasteCommand), nameof(MountCommand), nameof(UnmountCommand), nameof(CloseVolumeCommand))]
+        nameof(ImportFolderCommand), nameof(PasteCommand), nameof(MountCommand), nameof(UnmountCommand), nameof(CloseVolumeCommand),
+        nameof(StartEditCommand), nameof(ApplyEditCommand), nameof(DiscardEditCommand))]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(CanStartEdit), nameof(EditInfoText))]
     private OpenVolume? _volume;
 
     [ObservableProperty]
@@ -78,7 +80,8 @@ public sealed partial class BrowserPageViewModel : LocalizedViewModel
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand), nameof(NewFolderCommand), nameof(RenameCommand), nameof(DeleteCommand),
         nameof(ImportFilesCommand), nameof(ImportFolderCommand), nameof(ExportCommand), nameof(CopyCommand), nameof(CutCommand),
-        nameof(PasteCommand), nameof(PropertiesCommand), nameof(OpenCommand))]
+        nameof(PasteCommand), nameof(PropertiesCommand), nameof(OpenCommand), nameof(StartEditCommand), nameof(ApplyEditCommand),
+        nameof(DiscardEditCommand), nameof(CloseVolumeCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -151,6 +154,21 @@ public sealed partial class BrowserPageViewModel : LocalizedViewModel
         OnPropertyChanged(nameof(VolumeInfoText));
         MountCommand.NotifyCanExecuteChanged();
         UnmountCommand.NotifyCanExecuteChanged();
+        if (e.PropertyName is nameof(OpenVolume.Editor) or nameof(OpenVolume.HasChanges) or nameof(OpenVolume.EditInfoText))
+        {
+            OnPropertyChanged(nameof(CanWrite));
+            OnPropertyChanged(nameof(IsEditing));
+            OnPropertyChanged(nameof(CanStartEdit));
+            OnPropertyChanged(nameof(EditInfoText));
+            foreach (var command in new IRelayCommand[] { NewFolderCommand, ImportFilesCommand, ImportFolderCommand, PasteCommand, RenameCommand, DeleteCommand, CutCommand, PropertiesCommand })
+            {
+                command.NotifyCanExecuteChanged();
+            }
+
+            StartEditCommand.NotifyCanExecuteChanged();
+            ApplyEditCommand.NotifyCanExecuteChanged();
+            DiscardEditCommand.NotifyCanExecuteChanged();
+        }
     }
 
     // ------------------------------------------------------------------ navigation
@@ -675,6 +693,88 @@ public sealed partial class BrowserPageViewModel : LocalizedViewModel
     [RelayCommand(CanExecute = nameof(CanUnmount))]
     private Task UnmountAsync() => Volume is { } volume ? _volumes.UnmountAsync(volume) : Task.CompletedTask;
 
-    [RelayCommand(CanExecute = nameof(HasVolume))]
+    private bool CanClose() => HasVolume && IsIdle;
+
+    [RelayCommand(CanExecute = nameof(CanClose))]
     private Task CloseVolumeAsync() => Volume is { } volume ? _volumes.CloseAsync(volume) : Task.CompletedTask;
+
+    // ------------------------------------------------------------------ SquashFS editing
+
+    public bool IsEditing => Volume?.IsEditing == true;
+
+    public bool CanStartEdit => Volume?.CanEdit == true;
+
+    public string EditInfoText => Volume?.EditInfoText ?? string.Empty;
+
+    private bool CanStartEditNow() => CanStartEdit && IsIdle;
+
+    [RelayCommand(CanExecute = nameof(CanStartEditNow))]
+    private async Task StartEditAsync()
+    {
+        if (Volume is { } volume && await _volumes.StartSquashEditAsync(volume))
+        {
+            await NavigateAsync(CurrentPath, remember: false);
+        }
+    }
+
+    private bool CanDiscardEdit() => IsEditing && IsIdle;
+
+    [RelayCommand(CanExecute = nameof(CanDiscardEdit))]
+    private async Task DiscardEditAsync()
+    {
+        if (Volume is { } volume && await _volumes.DiscardSquashEditAsync(volume))
+        {
+            await NavigateAsync(CurrentPath, remember: false);
+        }
+    }
+
+    private bool CanApplyEdit() => Volume is { HasChanges: true } && IsIdle;
+
+    [RelayCommand(CanExecute = nameof(CanApplyEdit))]
+    private async Task ApplyEditAsync()
+    {
+        if (Volume is not { } volume)
+        {
+            return;
+        }
+
+        _cts = new CancellationTokenSource();
+        IsBusy = true;
+        Progress = 0;
+        string path = CurrentPath;
+        var progress = new Progress<Core.SquashFs.SquashFsApplyProgress>(p =>
+        {
+            Progress = p.Total > 0 ? p.Done * 100.0 / p.Total : 0;
+            StatusText = p.Stage switch
+            {
+                "build" => Loc.Get("SquashApply_build"),
+                "verify" => Loc.Get("SquashApply_verify"),
+                "backup" => Loc.Get("SquashApply_backup"),
+                "write" => Loc.Get("SquashApply_write"),
+                "check" => Loc.Get("SquashApply_check"),
+                "partition" => Loc.Get("SquashApply_partition"),
+                _ => p.Stage,
+            };
+        });
+        try
+        {
+            var reopened = await _volumes.ApplySquashEditAsync(volume, progress, _cts.Token);
+            if (reopened is not null)
+            {
+                Volume = reopened;
+                await NavigateAsync(path, remember: false);
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+            Progress = 0;
+            _cts.Dispose();
+            _cts = null;
+            if (Volume is not null)
+            {
+                StatusText = Loc.Format("Browser_Items", Items.Count);
+            }
+        }
+    }
 }

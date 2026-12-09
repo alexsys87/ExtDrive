@@ -561,6 +561,16 @@ public sealed unsafe class WindowsDiskDevice : IBlockDevice
         }
     }
 
+    /// <summary>Makes Windows re-read the partition table after it was changed (IOCTL_DISK_UPDATE_PROPERTIES).</summary>
+    public bool UpdateProperties()
+    {
+        const uint IoctlDiskUpdateProperties = 0x70140;
+        lock (_gate)
+        {
+            return DeviceIoControl(_handle, IoctlDiskUpdateProperties, null, 0, null, 0, out _, IntPtr.Zero);
+        }
+    }
+
     public void Dispose()
     {
         lock (_gate)

@@ -51,7 +51,7 @@
   <data name="State_NeedsRecovery" xml:space="preserve"><value>Извлечена небезопасно: в журнале неприменённые изменения</value></data>
   <data name="State_Errors" xml:space="preserve"><value>В файловой системе отмечены ошибки: проверьте и исправьте</value></data>
   <data name="State_Unsupported" xml:space="preserve"><value>Неподдерживаемые возможности: {0}</value></data>
-  <data name="State_Squash" xml:space="preserve"><value>Только чтение, сжатие {0}</value></data>
+  <data name="State_Squash" xml:space="preserve"><value>SquashFS, сжатие {0}</value></data>
   <data name="Details_Blocks" xml:space="preserve"><value>Блок {0} байт, свободно {1}</value></data>
   <data name="Details_Uuid" xml:space="preserve"><value>UUID {0}</value></data>
   <data name="Details_LastMountedOn" xml:space="preserve"><value>Последнее подключение: {0}</value></data>
@@ -98,6 +98,39 @@
   <data name="Browser_NoVolume" xml:space="preserve"><value>Откройте раздел на странице «Диски».</value></data>
   <data name="Browser_Items" xml:space="preserve"><value>Объектов: {0}</value></data>
   <data name="Browser_MountedAt" xml:space="preserve"><value>диск {0}</value></data>
+  <data name="SquashEdit_Title" xml:space="preserve"><value>Редактирование образа SquashFS</value></data>
+  <data name="SquashEdit_Start" xml:space="preserve"><value>Редактировать образ</value></data>
+  <data name="SquashEdit_StartTip" xml:space="preserve"><value>Изменения хранятся на ПК и записываются новым образом с тем же сжатием, когда вы их примените</value></data>
+  <data name="SquashEdit_Editing" xml:space="preserve"><value>редактируется</value></data>
+  <data name="SquashEdit_Pending" xml:space="preserve"><value>Изменения хранятся на ПК, пока вы их не примените.</value></data>
+  <data name="SquashEdit_NoChanges" xml:space="preserve"><value>Изменений пока нет.</value></data>
+  <data name="SquashEdit_RoomFile" xml:space="preserve"><value>Файл образа будет перезаписан и может увеличиться.</value></data>
+  <data name="SquashEdit_RoomOverlay" xml:space="preserve"><value>В том же разделе дальше лежит оверлей OpenWrt ({0}): новый образ должен уместиться в {1}.</value></data>
+  <data name="SquashEdit_RoomGrow" xml:space="preserve"><value>Раздел: {0}; его можно увеличить за счёт свободного места до {1}.</value></data>
+  <data name="SquashEdit_RoomFixed" xml:space="preserve"><value>Новый образ должен уместиться в раздел ({0}): свободного места после него нет.</value></data>
+  <data name="SquashEdit_LzmaWarning" xml:space="preserve"><value>Этот образ сжат старым LZMA, который нельзя записать. Новый образ будет сжат XZ: убедитесь, что ядро устройства поддерживает SquashFS XZ.</value></data>
+  <data name="SquashEdit_ApplyTitle" xml:space="preserve"><value>Запись изменений</value></data>
+  <data name="SquashEdit_ApplyButton" xml:space="preserve"><value>Применить</value></data>
+  <data name="SquashEdit_ApplyMessage" xml:space="preserve"><value>ExtDrive соберёт новый образ (сжатие {0}, блоки {1}), проверит его, сохранит копию текущего образа в {2} и запишет новый. Если он не поместится, раздел будет увеличен за счёт свободного места после него. Не извлекайте карту до окончания.</value></data>
+  <data name="SquashEdit_Done" xml:space="preserve"><value>Образ записан: было {0}, стало {1}.</value></data>
+  <data name="SquashEdit_PartitionGrown" xml:space="preserve"><value>Раздел увеличен с {0} до {1}.</value></data>
+  <data name="SquashEdit_Backup" xml:space="preserve"><value>Копия прежнего образа: {0}</value></data>
+  <data name="SquashEdit_NoSpaceTitle" xml:space="preserve"><value>Новый образ не помещается</value></data>
+  <data name="SquashEdit_WriteFailedTitle" xml:space="preserve"><value>Ошибка записи</value></data>
+  <data name="SquashEdit_WriteFailed" xml:space="preserve"><value>{0}
+
+В разделе теперь может быть повреждённый образ. Прежний образ сохранён в {1}: запишите его обратно в раздел программой для образов.</value></data>
+  <data name="SquashEdit_DiscardTitle" xml:space="preserve"><value>Отменить изменения</value></data>
+  <data name="SquashEdit_DiscardMessage" xml:space="preserve"><value>Забыть все изменения образа? В сам образ ещё ничего не записано.</value></data>
+  <data name="SquashEdit_DiscardButton" xml:space="preserve"><value>Отменить</value></data>
+  <data name="SquashEdit_CloseTitle" xml:space="preserve"><value>Изменения не применены</value></data>
+  <data name="SquashEdit_CloseMessage" xml:space="preserve"><value>В образе SquashFS есть неприменённые изменения. Закрыть его и потерять их?</value></data>
+  <data name="SquashApply_build" xml:space="preserve"><value>Сборка нового образа…</value></data>
+  <data name="SquashApply_verify" xml:space="preserve"><value>Проверка нового образа…</value></data>
+  <data name="SquashApply_backup" xml:space="preserve"><value>Сохранение копии текущего образа…</value></data>
+  <data name="SquashApply_write" xml:space="preserve"><value>Запись нового образа…</value></data>
+  <data name="SquashApply_check" xml:space="preserve"><value>Проверка записанного…</value></data>
+  <data name="SquashApply_partition" xml:space="preserve"><value>Увеличение раздела…</value></data>
   <data name="Browser_JournalPending" xml:space="preserve"><value>Журнал не применён: последние изменения перед небезопасным извлечением не видны.</value></data>
   <data name="Browser_Link" xml:space="preserve"><value>Символическая ссылка</value></data>
   <data name="Browser_BrokenLink" xml:space="preserve"><value>Ссылка указывает на {0}, которого нет в этой файловой системе.</value></data>

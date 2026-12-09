@@ -21,7 +21,74 @@ public sealed partial class OpenVolume : LocalizedViewModel
 
     public OpenedVolume Volume { get; }
 
-    public IFileSystem FileSystem => Volume.FileSystem;
+    /// <summary>The editor while a SquashFS image is being edited, otherwise the opened file system.</summary>
+    public IFileSystem FileSystem => (IFileSystem?)Editor ?? Volume.FileSystem;
+
+    /// <summary>Changes to a SquashFS image staged on the PC (null when not editing).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(CanEdit), nameof(HasChanges), nameof(IsReadOnly), nameof(AccessText), nameof(SpaceText), nameof(EditInfoText))]
+    private SquashFsEditor? _editor;
+
+    /// <summary>Where the edited image goes and how large it may become.</summary>
+    public SquashFsTarget? EditTarget { get; set; }
+
+    public bool IsSquash => Volume.FileSystem is SquashFsFileSystem;
+
+    public bool IsEditing => Editor is not null;
+
+    public bool CanEdit => IsSquash && !IsEditing && !Source.IsSystemDisk;
+
+    public bool HasChanges => Editor?.IsModified == true;
+
+    private int _notifiedChanges = -1;
+
+    partial void OnEditorChanged(SquashFsEditor? value) => _notifiedChanges = -1;
+
+    /// <summary>Called by the editor (any thread) after a change; the UI hears only when "has changes" flips.</summary>
+    public void NotifyEdited()
+    {
+        int state = HasChanges ? 1 : 0;
+        if (Interlocked.Exchange(ref _notifiedChanges, state) == state)
+        {
+            return;
+        }
+
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+        {
+            OnPropertyChanged(nameof(HasChanges));
+            OnPropertyChanged(nameof(EditInfoText));
+        }
+        else
+        {
+            dispatcher.BeginInvoke(() =>
+            {
+                OnPropertyChanged(nameof(HasChanges));
+                OnPropertyChanged(nameof(EditInfoText));
+            });
+        }
+    }
+
+    public string EditInfoText
+    {
+        get
+        {
+            if (Editor is not { } editor || EditTarget is not { } target)
+            {
+                return string.Empty;
+            }
+
+            string room = target switch
+            {
+                { IsWholeFile: true } => Loc.Get("SquashEdit_RoomFile"),
+                { OverlayOffset: { } overlay } => Loc.Format("SquashEdit_RoomOverlay", target.OverlayKind ?? "?", Formatting.Size(overlay)),
+                _ when target.MaxLength > target.Length => Loc.Format("SquashEdit_RoomGrow", Formatting.Size(target.Length), Formatting.Size(target.MaxLength)),
+                _ => Loc.Format("SquashEdit_RoomFixed", Formatting.Size(target.Length)),
+            };
+            string state = editor.IsModified ? Loc.Get("SquashEdit_Pending") : Loc.Get("SquashEdit_NoChanges");
+            return $"{state} {room}";
+        }
+    }
 
     public VolumeSource Source => Volume.Source;
 
@@ -56,8 +123,8 @@ public sealed partial class OpenVolume : LocalizedViewModel
 
     public bool JournalReplayed => FileSystem is ExtFileSystem { JournalReplayed: true };
 
-    public string SpaceText => FileSystem is SquashFsFileSystem sq
-        ? Loc.Format("Volume_SquashInfo", sq.Compression, Formatting.Size(sq.BytesUsed))
+    public string SpaceText => Volume.FileSystem is SquashFsFileSystem sq
+        ? Loc.Format("Volume_SquashInfo", sq.Compression, Formatting.Size(sq.BytesUsed)) + (IsEditing ? " · " + Loc.Get("SquashEdit_Editing") : string.Empty)
         : Loc.Format("Volume_Space", Formatting.Size(FileSystem.FreeBytes), Formatting.Size(FileSystem.TotalBytes));
 
     public void RefreshSpace() => OnPropertyChanged(nameof(SpaceText));
